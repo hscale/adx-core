@@ -660,9 +660,29 @@ pub async fn create_user_with_monitoring(
 
 ## 🎯 CODE GENERATION INSTRUCTIONS
 
+### Specifications Context Paths
+
+Before implementing any feature, always reference the following specification sources:
+
+#### Primary Specifications (`.kiro/specs/`)
+- **Module Requirements**: `.kiro/specs/adx-core/modules/{module-name}/requirements.md`
+- **Module Design**: `.kiro/specs/adx-core/modules/{module-name}/design.md`
+- **Sprint Requirements**: `.kiro/specs/adx-core/sprints/sprint-{number}/requirements.md`
+- **Sprint Tasks**: `.kiro/specs/adx-core/sprints/sprint-{number}/tasks.md`
+- **Development Guides**: `.kiro/specs/adx-core/development-kickoff/`
+
+#### Core Rules & Standards (`rules/`)
+- **Requirements**: `rules/specs/requirements.md`
+- **Architecture**: `rules/core/architecture.md`
+- **Coding Standards**: `rules/core/coding-standards.md`
+- **Security Guidelines**: `rules/core/security.md`
+- **Performance Standards**: `rules/core/performance.md`
+- **Style Guide**: `rules/STYLE_GUIDE.md`
+- **Workflow Patterns**: `rules/workflows/workflow-patterns.md`
+
 ### When I Ask You To Code:
 
-1. **Read the Context**: Understand the module, requirements, and integration points
+1. **Read the Context**: Understand the module, requirements, and integration points from `.kiro/specs/` and `rules/`
 2. **Follow Temporal-First**: Complex operations become workflows, simple operations stay as functions
 3. **Implement Security**: Always include tenant isolation and proper authentication
 4. **Write Tests**: Include unit tests for functions and workflow tests for Temporal workflows
