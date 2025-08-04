@@ -1,11 +1,11 @@
+use crate::types::TenantId;
 use async_trait::async_trait;
-use serde::{Deserialize, Serialize};
-use uuid::Uuid;
 use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::sync::Arc;
 use tokio::sync::RwLock;
-use crate::types::TenantId;
+use uuid::Uuid;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Event {
@@ -87,11 +87,17 @@ impl InMemoryEventBus {
     }
 }
 
+impl Default for InMemoryEventBus {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 #[async_trait]
 impl EventBus for InMemoryEventBus {
     async fn publish(&self, event: Event) -> Result<(), EventBusError> {
         let subscriptions = self.subscriptions.read().await;
-        
+
         for subscription in subscriptions.values() {
             if subscription.event_types.contains(&event.event_type) {
                 let handler = subscription.handler.clone();
@@ -103,16 +109,16 @@ impl EventBus for InMemoryEventBus {
                 });
             }
         }
-        
+
         Ok(())
     }
-    
+
     async fn subscribe(&self, subscription: EventSubscription) -> Result<(), EventBusError> {
         let mut subscriptions = self.subscriptions.write().await;
         subscriptions.insert(subscription.id.clone(), subscription);
         Ok(())
     }
-    
+
     async fn unsubscribe(&self, subscription_id: &str) -> Result<(), EventBusError> {
         let mut subscriptions = self.subscriptions.write().await;
         subscriptions.remove(subscription_id);

@@ -1,18 +1,18 @@
+use adx_shared::{init_tracing, ApiResponse, DatabaseManager, ResponseMetadata, TenantId, UserId};
 use axum::{
-    extract::{State, Path},
+    extract::{Path, State},
     http::StatusCode,
     response::Json,
     routing::{get, post},
     Router,
 };
+use rbac::types::*;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
-use adx_shared::{TenantId, UserId, ApiResponse, ResponseMetadata, init_tracing, DatabaseManager};
-use rbac::types::*;
 
-mod jwt;
 mod auth;
+mod jwt;
 mod rbac;
 
 use jwt::JwtService;
@@ -27,18 +27,22 @@ pub struct AppState {
 #[tokio::main]
 async fn main() {
     init_tracing();
-    
+
     let jwt_service = Arc::new(JwtService::new("dev_secret_key"));
-    
+
     // Initialize database connection (placeholder for now)
-    let db = Arc::new(adx_shared::DatabaseManager::new().await.expect("Database connection failed"));
+    let db = Arc::new(
+        adx_shared::DatabaseManager::new()
+            .await
+            .expect("Database connection failed"),
+    );
     let rbac_service = Arc::new(RbacService::new(db));
-    
-    let app_state = AppState { 
-        jwt_service, 
+
+    let app_state = AppState {
+        jwt_service,
         rbac_service,
     };
-    
+
     let app = Router::new()
         .route("/health", get(health_check))
         .route("/api/v1/auth/login", post(login))
@@ -49,11 +53,17 @@ async fn main() {
         .route("/api/v1/auth/roles/:role_id/assign", post(assign_role))
         .route("/api/v1/auth/audit/permissions", post(audit_permissions))
         .route("/api/v1/auth/review/access", post(start_access_review))
-        .route("/api/v1/auth/incident/security", post(handle_security_incident))
+        .route(
+            "/api/v1/auth/incident/security",
+            post(handle_security_incident),
+        )
         .with_state(app_state);
-    
+
     let listener = tokio::net::TcpListener::bind("0.0.0.0:8081").await.unwrap();
-    tracing::info!("Auth Service listening on {}", listener.local_addr().unwrap());
+    tracing::info!(
+        "Auth Service listening on {}",
+        listener.local_addr().unwrap()
+    );
     axum::serve(listener, app).await.unwrap();
 }
 
@@ -83,22 +93,24 @@ async fn login(
     // Mock authentication - replace with actual user validation
     let user_id = Uuid::new_v4();
     let roles = vec!["user".to_string()];
-    
-    let access_token = app_state.jwt_service
+
+    let access_token = app_state
+        .jwt_service
         .generate_access_token(user_id, request.tenant_id, roles)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    
-    let refresh_token = app_state.jwt_service
+
+    let refresh_token = app_state
+        .jwt_service
         .generate_refresh_token(user_id, request.tenant_id)
         .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
-    
+
     let response = LoginResponse {
         access_token,
         refresh_token,
         expires_in: 3600,
         user_id,
     };
-    
+
     Ok(Json(ApiResponse {
         data: response,
         metadata: ResponseMetadata {
@@ -134,7 +146,7 @@ async fn validate_token(
                 tenant_id: Some(claims.tenant_id),
                 roles: claims.roles,
             };
-            
+
             Ok(Json(ApiResponse {
                 data: response,
                 metadata: ResponseMetadata {
@@ -151,7 +163,7 @@ async fn validate_token(
                 tenant_id: None,
                 roles: vec![],
             };
-            
+
             Ok(Json(ApiResponse {
                 data: response,
                 metadata: ResponseMetadata {
@@ -193,7 +205,11 @@ async fn get_user_roles(
     Path(user_id): Path<UserId>,
     Json(tenant_request): Json<TenantRequest>,
 ) -> Result<Json<ApiResponse<UserRolesResponse>>, StatusCode> {
-    match app_state.rbac_service.get_user_roles(user_id, tenant_request.tenant_id).await {
+    match app_state
+        .rbac_service
+        .get_user_roles(user_id, tenant_request.tenant_id)
+        .await
+    {
         Ok(response) => Ok(Json(ApiResponse {
             data: response,
             metadata: ResponseMetadata {
@@ -217,7 +233,8 @@ async fn assign_role(
             data: WorkflowStartResponse {
                 workflow_id,
                 status: "started".to_string(),
-                message: "Role assignment workflow started. Check status via workflow ID.".to_string(),
+                message: "Role assignment workflow started. Check status via workflow ID."
+                    .to_string(),
             },
             metadata: ResponseMetadata {
                 correlation_id: Uuid::new_v4(),
@@ -234,12 +251,18 @@ async fn audit_permissions(
     State(app_state): State<AppState>,
     Json(request): Json<PermissionAuditInput>,
 ) -> Result<Json<ApiResponse<WorkflowStartResponse>>, StatusCode> {
-    match app_state.rbac_service.audit_permissions_workflow(request).await {
+    match app_state
+        .rbac_service
+        .audit_permissions_workflow(request)
+        .await
+    {
         Ok(workflow_id) => Ok(Json(ApiResponse {
             data: WorkflowStartResponse {
                 workflow_id,
                 status: "started".to_string(),
-                message: "Permission audit workflow started. Results will be available when complete.".to_string(),
+                message:
+                    "Permission audit workflow started. Results will be available when complete."
+                        .to_string(),
             },
             metadata: ResponseMetadata {
                 correlation_id: Uuid::new_v4(),

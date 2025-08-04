@@ -1,7 +1,7 @@
+use adx_shared::{TenantId, UserId};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use chrono::{DateTime, Utc};
-use adx_shared::{TenantId, UserId};
 
 // ============================================================================
 // RBAC CORE TYPES
@@ -22,18 +22,18 @@ pub struct Role {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Permission {
     pub id: Uuid,
-    pub resource: String,      // e.g., "files", "workflows", "users"
-    pub action: String,        // e.g., "read", "write", "delete", "execute"
+    pub resource: String, // e.g., "files", "workflows", "users"
+    pub action: String,   // e.g., "read", "write", "delete", "execute"
     pub conditions: Vec<PermissionCondition>,
     pub created_at: DateTime<Utc>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum PermissionCondition {
-    TenantOwner,                    // User owns the tenant
-    ResourceOwner,                  // User owns the specific resource
-    DepartmentMember(String),       // User is in specific department
-    CustomCondition(String),        // Custom business logic
+    TenantOwner,              // User owns the tenant
+    ResourceOwner,            // User owns the specific resource
+    DepartmentMember(String), // User is in specific department
+    CustomCondition(String),  // Custom business logic
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -86,10 +86,10 @@ pub enum AssignmentStatus {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub enum AutoApprovalCondition {
-    SameRole,                       // User already has a similar role
-    LowerPrivilege,                 // New role has fewer permissions
-    TemporaryAssignment,            // Assignment is temporary (<24 hours)
-    DepartmentHead,                 // Assigned by department head
+    SameRole,            // User already has a similar role
+    LowerPrivilege,      // New role has fewer permissions
+    TemporaryAssignment, // Assignment is temporary (<24 hours)
+    DepartmentHead,      // Assigned by department head
 }
 
 // ============================================================================
@@ -119,10 +119,10 @@ pub struct PermissionAuditOutput {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub enum AuditType {
-    ComplianceReview,               // Regulatory compliance audit
-    SecurityAssessment,             // Security posture review
-    AccessCertification,            // Periodic access review
-    IncidentInvestigation,          // Post-incident analysis
+    ComplianceReview,      // Regulatory compliance audit
+    SecurityAssessment,    // Security posture review
+    AccessCertification,   // Periodic access review
+    IncidentInvestigation, // Post-incident analysis
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

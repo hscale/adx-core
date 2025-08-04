@@ -1,11 +1,11 @@
 // RBAC Temporal Workflows - Complex Operations Following Temporal-First Principle
 // "If it's more complex than a simple CRUD operation, it MUST be a Temporal workflow"
-// 
+//
 // NOTE: This is currently a placeholder implementation. In production, these would be
 // actual Temporal workflows using the temporal_sdk crate.
 
-use std::time::Duration;
 use crate::rbac::types::*;
+use std::time::Duration;
 
 // ============================================================================
 // WORKFLOW RESULT TYPES (Placeholder for temporal_sdk types)
@@ -19,17 +19,20 @@ pub type WorkflowResult<T> = Result<T, Box<dyn std::error::Error + Send + Sync>>
 
 /// Complex role assignment with approval process, validation, and audit trail
 /// This workflow handles business logic, approvals, notifications, and compliance
-/// 
+///
 /// NOTE: This is a placeholder. In production, this would be a Temporal workflow
 /// decorated with #[workflow] and using WfContext for durable execution.
 pub async fn role_assignment_workflow(
     input: RoleAssignmentInput,
 ) -> WorkflowResult<RoleAssignmentOutput> {
-    tracing::info!("Starting role assignment workflow for user: {}", input.user_id);
-    
+    tracing::info!(
+        "Starting role assignment workflow for user: {}",
+        input.user_id
+    );
+
     // Step 1: Validate role assignment request (business rules)
     let validation = validate_role_assignment_placeholder(&input).await?;
-    
+
     if !validation.is_valid {
         return Ok(RoleAssignmentOutput {
             assignment_id: uuid::Uuid::new_v4(),
@@ -55,10 +58,16 @@ pub async fn role_assignment_workflow(
     tracing::info!("Executing role assignment: {}", assignment_id);
 
     // Step 4: Create comprehensive audit log
-    tracing::info!("Creating audit record for role assignment: {}", assignment_id);
+    tracing::info!(
+        "Creating audit record for role assignment: {}",
+        assignment_id
+    );
 
     // Step 5: Notify all stakeholders
-    tracing::info!("Notifying stakeholders about role assignment: {}", assignment_id);
+    tracing::info!(
+        "Notifying stakeholders about role assignment: {}",
+        assignment_id
+    );
 
     Ok(RoleAssignmentOutput {
         assignment_id,
@@ -80,8 +89,11 @@ pub async fn role_assignment_workflow(
 pub async fn permission_audit_workflow(
     input: PermissionAuditInput,
 ) -> WorkflowResult<PermissionAuditOutput> {
-    tracing::info!("Starting permission audit workflow for tenant: {}", input.tenant_id);
-    
+    tracing::info!(
+        "Starting permission audit workflow for tenant: {}",
+        input.tenant_id
+    );
+
     // Step 1: Initialize audit and collect baseline data
     let audit_id = uuid::Uuid::new_v4();
     tracing::info!("Initialized audit: {}", audit_id);
@@ -96,15 +108,13 @@ pub async fn permission_audit_workflow(
     tracing::info!("Generating compliance report...");
 
     // Step 5: Create actionable recommendations
-    let recommendations = vec![
-        SecurityRecommendation {
-            severity: SecuritySeverity::Medium,
-            category: "Access Review".to_string(),
-            description: "Implement regular access reviews".to_string(),
-            affected_users: vec![],
-            remediation_steps: vec!["Schedule quarterly access reviews".to_string()],
-        },
-    ];
+    let recommendations = vec![SecurityRecommendation {
+        severity: SecuritySeverity::Medium,
+        category: "Access Review".to_string(),
+        description: "Implement regular access reviews".to_string(),
+        affected_users: vec![],
+        remediation_steps: vec!["Schedule quarterly access reviews".to_string()],
+    }];
 
     Ok(PermissionAuditOutput {
         audit_id,
@@ -126,24 +136,27 @@ pub async fn permission_audit_workflow(
 pub async fn access_review_workflow(
     input: AccessReviewInput,
 ) -> WorkflowResult<AccessReviewOutput> {
-    tracing::info!("Starting access review workflow for tenant: {}", input.tenant_id);
-    
+    tracing::info!(
+        "Starting access review workflow for tenant: {}",
+        input.tenant_id
+    );
+
     let review_id = uuid::Uuid::new_v4();
-    
+
     // In a real Temporal workflow, this would handle:
     // - Reviewer notifications
     // - Deadline management with timers
     // - Signal handling for review decisions
     // - Escalation logic
-    
+
     tracing::info!("Access review workflow completed: {}", review_id);
 
     Ok(AccessReviewOutput {
         review_id,
-        total_items: 50,      // Placeholder
-        approved_items: 45,   // Placeholder
-        revoked_items: 3,     // Placeholder
-        pending_items: 2,     // Placeholder
+        total_items: 50,    // Placeholder
+        approved_items: 45, // Placeholder
+        revoked_items: 3,   // Placeholder
+        pending_items: 2,   // Placeholder
         completion_rate: 96.0,
         completed_at: Some(chrono::Utc::now()),
     })
@@ -158,8 +171,11 @@ pub async fn access_review_workflow(
 pub async fn security_incident_workflow(
     input: SecurityIncidentInput,
 ) -> WorkflowResult<SecurityIncidentOutput> {
-    tracing::warn!("Security incident workflow started: {:?}", input.incident_type);
-    
+    tracing::warn!(
+        "Security incident workflow started: {:?}",
+        input.incident_type
+    );
+
     let response_id = uuid::Uuid::new_v4();
     let mut actions_taken = Vec::new();
     let mut access_revoked = false;
@@ -173,11 +189,11 @@ pub async fn security_incident_workflow(
                 access_revoked = true;
             }
             actions_taken.push(SecurityAction::SessionTermination);
-        },
+        }
         SecuritySeverity::High => {
             tracing::warn!("High severity security incident");
             actions_taken.push(SecurityAction::SessionTermination);
-        },
+        }
         _ => {
             tracing::info!("Lower severity security incident - monitoring");
         }
@@ -185,7 +201,10 @@ pub async fn security_incident_workflow(
 
     // Alert security team for high/critical incidents
     let mut notifications_sent = Vec::new();
-    if matches!(input.severity, SecuritySeverity::High | SecuritySeverity::Critical) {
+    if matches!(
+        input.severity,
+        SecuritySeverity::High | SecuritySeverity::Critical
+    ) {
         actions_taken.push(SecurityAction::AlertSecurityTeam);
         notifications_sent.push(NotificationTarget::SecurityTeam);
     }

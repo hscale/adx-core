@@ -1,3 +1,4 @@
+use adx_shared::{init_tracing, RequestContext, StandardWorkflowInput, WorkflowContext};
 use axum::{
     extract::{Path, State},
     http::StatusCode,
@@ -5,11 +6,10 @@ use axum::{
     routing::{get, post},
     Router,
 };
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
-use chrono::{DateTime, Utc};
-use adx_shared::{RequestContext, init_tracing, WorkflowContext, StandardWorkflowInput};
 
 mod workflows;
 use workflows::*;
@@ -54,22 +54,31 @@ pub struct StartWorkflowRequest {
 #[tokio::main]
 async fn main() {
     init_tracing();
-    
+
     let app_state = AppState {};
-    
+
     let app = Router::new()
         .route("/health", get(health_check))
         .route("/api/v1/workflows", get(list_workflows))
         .route("/api/v1/workflows", post(create_workflow))
         .route("/api/v1/workflows/:workflow_id", get(get_workflow))
-        .route("/api/v1/workflows/:workflow_id/execute", post(start_workflow))
-        .route("/api/v1/executions/:execution_id", get(get_execution_status))
+        .route(
+            "/api/v1/workflows/:workflow_id/execute",
+            post(start_workflow),
+        )
+        .route(
+            "/api/v1/executions/:execution_id",
+            get(get_execution_status),
+        )
         .route("/api/v1/processes/execute", post(execute_business_process))
         .route("/api/v1/approvals/create", post(create_approval_request))
         .with_state(app_state);
-    
+
     let listener = tokio::net::TcpListener::bind("0.0.0.0:8084").await.unwrap();
-    tracing::info!("Workflow Service listening on {}", listener.local_addr().unwrap());
+    tracing::info!(
+        "Workflow Service listening on {}",
+        listener.local_addr().unwrap()
+    );
     axum::serve(listener, app).await.unwrap();
 }
 
@@ -82,18 +91,16 @@ async fn list_workflows(
 ) -> Result<Json<Vec<WorkflowDefinition>>, StatusCode> {
     // TODO: Query database for workflows
     tracing::info!("Listing workflows");
-    
+
     // Mock response
-    let workflows = vec![
-        WorkflowDefinition {
-            id: Uuid::new_v4(),
-            name: "Data Processing Pipeline".to_string(),
-            description: "Process uploaded files and extract insights".to_string(),
-            steps: vec![],
-            created_at: Utc::now(),
-        }
-    ];
-    
+    let workflows = vec![WorkflowDefinition {
+        id: Uuid::new_v4(),
+        name: "Data Processing Pipeline".to_string(),
+        description: "Process uploaded files and extract insights".to_string(),
+        steps: vec![],
+        created_at: Utc::now(),
+    }];
+
     Ok(Json(workflows))
 }
 
@@ -103,7 +110,7 @@ async fn create_workflow(
 ) -> Result<Json<WorkflowDefinition>, StatusCode> {
     // TODO: Save workflow to database
     // TODO: Register with Temporal
-    
+
     tracing::info!("Creating workflow: {}", workflow.name);
     Ok(Json(workflow))
 }
@@ -113,9 +120,9 @@ async fn get_workflow(
     Path(workflow_id): Path<Uuid>,
 ) -> Result<Json<WorkflowDefinition>, StatusCode> {
     // TODO: Query database for specific workflow
-    
+
     tracing::info!("Getting workflow: {}", workflow_id);
-    
+
     // Mock response
     let workflow = WorkflowDefinition {
         id: workflow_id,
@@ -124,7 +131,7 @@ async fn get_workflow(
         steps: vec![],
         created_at: Utc::now(),
     };
-    
+
     Ok(Json(workflow))
 }
 
@@ -134,9 +141,9 @@ async fn start_workflow(
     Json(request): Json<StartWorkflowRequest>,
 ) -> Result<Json<WorkflowExecution>, StatusCode> {
     // TODO: Start workflow execution with Temporal
-    
+
     tracing::info!("Starting workflow execution: {}", workflow_id);
-    
+
     // Mock response
     let execution = WorkflowExecution {
         id: Uuid::new_v4(),
@@ -145,7 +152,7 @@ async fn start_workflow(
         started_at: Utc::now(),
         completed_at: None,
     };
-    
+
     Ok(Json(execution))
 }
 
@@ -154,9 +161,9 @@ async fn get_execution_status(
     Path(execution_id): Path<Uuid>,
 ) -> Result<Json<WorkflowExecution>, StatusCode> {
     // TODO: Query Temporal for execution status
-    
+
     tracing::info!("Getting execution status: {}", execution_id);
-    
+
     // Mock response
     let execution = WorkflowExecution {
         id: execution_id,
@@ -165,7 +172,7 @@ async fn get_execution_status(
         started_at: Utc::now(),
         completed_at: Some(Utc::now()),
     };
-    
+
     Ok(Json(execution))
 }
 
@@ -175,13 +182,13 @@ pub async fn execute_business_process(
     Json(request): Json<BusinessProcessRequest>,
 ) -> Result<Json<BusinessProcessResponse>, StatusCode> {
     tracing::info!("Executing business process: {}", request.process_name);
-    
+
     // Create workflow context (in real implementation, extract from auth headers)
     let context = WorkflowContext::new(
         request.tenant_id.unwrap_or_else(|| Uuid::new_v4()),
         request.user_id,
     );
-    
+
     // Create workflow input following Temporal-First Principle
     let process_data = BusinessProcessData {
         process_name: request.process_name.clone(),
@@ -190,16 +197,19 @@ pub async fn execute_business_process(
         configuration: request.configuration,
         notifications: request.notifications,
     };
-    
+
     let workflow_input = StandardWorkflowInput {
         context,
         data: process_data,
     };
-    
+
     // Execute Temporal workflow for business process
     match business_process_workflow(workflow_input).await {
         Ok(result) => {
-            tracing::info!("Business process workflow completed: {:?}", result.result.process_id);
+            tracing::info!(
+                "Business process workflow completed: {:?}",
+                result.result.process_id
+            );
             Ok(Json(BusinessProcessResponse {
                 process_id: result.result.process_id,
                 status: format!("{:?}", result.result.execution_status),
@@ -207,7 +217,7 @@ pub async fn execute_business_process(
                 total_steps: result.result.total_steps,
                 message: format!("Process '{}' executed successfully", request.process_name),
             }))
-        },
+        }
         Err(error) => {
             tracing::error!("Business process workflow failed: {}", error);
             Err(StatusCode::INTERNAL_SERVER_ERROR)
@@ -221,13 +231,13 @@ pub async fn create_approval_request(
     Json(request): Json<ApprovalRequestRequest>,
 ) -> Result<Json<ApprovalRequestResponse>, StatusCode> {
     tracing::info!("Creating approval request: {}", request.request_type);
-    
+
     // Create workflow context (in real implementation, extract from auth headers)
     let context = WorkflowContext::new(
         request.tenant_id.unwrap_or_else(|| Uuid::new_v4()),
         request.user_id,
     );
-    
+
     // Create workflow input following Temporal-First Principle
     let approval_data = ApprovalRequestData {
         request_type: request.request_type.clone(),
@@ -236,22 +246,28 @@ pub async fn create_approval_request(
         timeout_hours: request.timeout_hours,
         escalation_enabled: request.escalation_enabled,
     };
-    
+
     let workflow_input = StandardWorkflowInput {
         context,
         data: approval_data,
     };
-    
+
     // Execute Temporal workflow for approval
     match approval_workflow(workflow_input).await {
         Ok(result) => {
-            tracing::info!("Approval workflow completed: {:?}", result.result.approval_id);
+            tracing::info!(
+                "Approval workflow completed: {:?}",
+                result.result.approval_id
+            );
             Ok(Json(ApprovalRequestResponse {
                 approval_id: result.result.approval_id,
                 status: format!("{:?}", result.result.final_status),
-                message: format!("Approval request '{}' created successfully", request.request_type),
+                message: format!(
+                    "Approval request '{}' created successfully",
+                    request.request_type
+                ),
             }))
-        },
+        }
         Err(error) => {
             tracing::error!("Approval workflow failed: {}", error);
             Err(StatusCode::INTERNAL_SERVER_ERROR)

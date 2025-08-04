@@ -1,14 +1,14 @@
 // RBAC Service - Fast permission checks and simple operations
 // Simple CRUD operations that don't require Temporal workflows
 
-use std::sync::Arc;
-use std::collections::HashMap;
-use tokio::sync::RwLock;
-use uuid::Uuid;
-use chrono::{DateTime, Utc, Timelike};
 use crate::rbac::types::*;
 use crate::rbac::workflows::*;
-use adx_shared::{TenantId, UserId, DatabaseManager};
+use adx_shared::{DatabaseManager, TenantId, UserId};
+use chrono::{DateTime, Timelike, Utc};
+use std::collections::HashMap;
+use std::sync::Arc;
+use tokio::sync::RwLock;
+use uuid::Uuid;
 
 /// High-performance RBAC service for fast permission checks
 /// Complex operations delegate to Temporal workflows
@@ -41,14 +41,11 @@ impl RbacService {
         request: PermissionCheckRequest,
     ) -> Result<PermissionCheckResponse, RbacError> {
         let start_time = std::time::Instant::now();
-        
+
         // Create cache key
         let cache_key = format!(
             "{}:{}:{}:{}",
-            request.user_id,
-            request.tenant_id,
-            request.resource,
-            request.action
+            request.user_id, request.tenant_id, request.resource, request.action
         );
 
         // Check cache first (most permissions are repeated)
@@ -64,7 +61,7 @@ impl RbacService {
 
         // Cache miss - perform full permission check
         let result = self.perform_permission_check(&request).await?;
-        
+
         // Cache the result (with TTL in production)
         {
             let mut cache = self.permission_cache.write().await;
@@ -73,7 +70,7 @@ impl RbacService {
 
         let mut response = result;
         response.check_duration_ms = start_time.elapsed().as_millis() as u32;
-        
+
         Ok(response)
     }
 
@@ -83,10 +80,9 @@ impl RbacService {
         request: &PermissionCheckRequest,
     ) -> Result<PermissionCheckResponse, RbacError> {
         // Step 1: Get user roles for the tenant
-        let user_roles = self.get_user_roles_internal(
-            request.user_id,
-            request.tenant_id
-        ).await?;
+        let user_roles = self
+            .get_user_roles_internal(request.user_id, request.tenant_id)
+            .await?;
 
         if user_roles.is_empty() {
             return Ok(PermissionCheckResponse {
@@ -106,14 +102,20 @@ impl RbacService {
         // Step 3: Check if any permission grants access
         let mut matched_permissions = Vec::new();
         for permission in &all_permissions {
-            if self.permission_matches(permission, &request.resource, &request.action).await? {
+            if self
+                .permission_matches(permission, &request.resource, &request.action)
+                .await?
+            {
                 // Check permission conditions
-                if self.evaluate_permission_conditions(
-                    permission,
-                    request.user_id,
-                    request.tenant_id,
-                    &request.context,
-                ).await? {
+                if self
+                    .evaluate_permission_conditions(
+                        permission,
+                        request.user_id,
+                        request.tenant_id,
+                        &request.context,
+                    )
+                    .await?
+                {
                     matched_permissions.push(permission.clone());
                 }
             }
@@ -123,8 +125,7 @@ impl RbacService {
         let reason = if !allowed {
             Some(format!(
                 "No matching permissions found for action '{}' on resource '{}'",
-                request.action,
-                request.resource
+                request.action, request.resource
             ))
         } else {
             None
@@ -188,7 +189,7 @@ impl RbacService {
                     if !self.is_tenant_owner(user_id, tenant_id).await? {
                         return Ok(false);
                     }
-                },
+                }
                 PermissionCondition::ResourceOwner => {
                     // Check if user owns the specific resource
                     if let Some(context) = context {
@@ -198,19 +199,25 @@ impl RbacService {
                             }
                         }
                     }
-                },
+                }
                 PermissionCondition::DepartmentMember(department) => {
                     // Check department membership
-                    if !self.is_department_member(user_id, tenant_id, department).await? {
+                    if !self
+                        .is_department_member(user_id, tenant_id, department)
+                        .await?
+                    {
                         return Ok(false);
                     }
-                },
+                }
                 PermissionCondition::CustomCondition(condition_code) => {
                     // Evaluate custom business logic
-                    if !self.evaluate_custom_condition(condition_code, user_id, tenant_id, context).await? {
+                    if !self
+                        .evaluate_custom_condition(condition_code, user_id, tenant_id, context)
+                        .await?
+                    {
                         return Ok(false);
                     }
-                },
+                }
             }
         }
 
@@ -228,7 +235,7 @@ impl RbacService {
         tenant_id: TenantId,
     ) -> Result<UserRolesResponse, RbacError> {
         let roles = self.get_user_roles_internal(user_id, tenant_id).await?;
-        
+
         // Collect all effective permissions
         let mut effective_permissions = Vec::new();
         for role in &roles {
@@ -258,7 +265,7 @@ impl RbacService {
         // 2. Join with roles table to get full role details
         // 3. Join with role_permissions to get permissions
         // 4. Build role hierarchy if needed
-        
+
         // For now, return mock data
         let mock_role = Role {
             id: Uuid::new_v4(),
@@ -266,15 +273,13 @@ impl RbacService {
             description: "Standard user role".to_string(),
             tenant_id,
             parent_role_id: None,
-            permissions: vec![
-                Permission {
-                    id: Uuid::new_v4(),
-                    resource: "files".to_string(),
-                    action: "read".to_string(),
-                    conditions: vec![PermissionCondition::ResourceOwner],
-                    created_at: Utc::now(),
-                },
-            ],
+            permissions: vec![Permission {
+                id: Uuid::new_v4(),
+                resource: "files".to_string(),
+                action: "read".to_string(),
+                conditions: vec![PermissionCondition::ResourceOwner],
+                created_at: Utc::now(),
+            }],
             created_at: Utc::now(),
             updated_at: Utc::now(),
         };
@@ -344,12 +349,12 @@ impl RbacService {
                 let now = Utc::now();
                 let hour = now.hour();
                 Ok(hour >= 9 && hour <= 17)
-            },
+            }
             "ip_whitelist" => {
                 // Check if request comes from whitelisted IP
                 // TODO: Get IP from context
                 Ok(true) // Placeholder
-            },
+            }
             _ => {
                 tracing::warn!("Unknown custom condition: {}", condition_code);
                 Ok(false)
@@ -392,11 +397,12 @@ impl RbacService {
     ) -> Result<String, RbacError> {
         // Start the workflow (simplified version for now)
         let workflow_id = format!("role_assignment_{}", Uuid::new_v4());
-        
+
         // Execute the workflow
-        let _result = role_assignment_workflow(input).await
+        let _result = role_assignment_workflow(input)
+            .await
             .map_err(|e| RbacError::WorkflowError(e.to_string()))?;
-        
+
         tracing::info!("Started role assignment workflow: {}", workflow_id);
         Ok(workflow_id)
     }
@@ -407,11 +413,12 @@ impl RbacService {
         input: PermissionAuditInput,
     ) -> Result<String, RbacError> {
         let workflow_id = format!("permission_audit_{}", Uuid::new_v4());
-        
+
         // Execute the workflow
-        let _result = permission_audit_workflow(input).await
+        let _result = permission_audit_workflow(input)
+            .await
             .map_err(|e| RbacError::WorkflowError(e.to_string()))?;
-        
+
         tracing::info!("Started permission audit workflow: {}", workflow_id);
         Ok(workflow_id)
     }
@@ -422,11 +429,12 @@ impl RbacService {
         input: AccessReviewInput,
     ) -> Result<String, RbacError> {
         let workflow_id = format!("access_review_{}", Uuid::new_v4());
-        
+
         // Execute the workflow
-        let _result = access_review_workflow(input).await
+        let _result = access_review_workflow(input)
+            .await
             .map_err(|e| RbacError::WorkflowError(e.to_string()))?;
-        
+
         tracing::info!("Started access review workflow: {}", workflow_id);
         Ok(workflow_id)
     }
@@ -437,11 +445,12 @@ impl RbacService {
         input: SecurityIncidentInput,
     ) -> Result<String, RbacError> {
         let workflow_id = format!("security_incident_{}", Uuid::new_v4());
-        
+
         // Execute the workflow
-        let _result = security_incident_workflow(input).await
+        let _result = security_incident_workflow(input)
+            .await
             .map_err(|e| RbacError::WorkflowError(e.to_string()))?;
-        
+
         tracing::info!("Started security incident workflow: {}", workflow_id);
         Ok(workflow_id)
     }

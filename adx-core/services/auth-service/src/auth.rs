@@ -1,6 +1,6 @@
+use adx_shared::{TenantId, UserId};
 use bcrypt::{hash, verify, DEFAULT_COST};
 use uuid::Uuid;
-use adx_shared::{TenantId, UserId};
 
 #[derive(Debug, thiserror::Error)]
 pub enum AuthError {
@@ -22,15 +22,15 @@ impl AuthService {
     pub fn new() -> Self {
         Self {}
     }
-    
+
     pub fn hash_password(&self, password: &str) -> Result<String, AuthError> {
         hash(password, DEFAULT_COST).map_err(AuthError::from)
     }
-    
+
     pub fn verify_password(&self, password: &str, hash: &str) -> Result<bool, AuthError> {
         verify(password, hash).map_err(AuthError::from)
     }
-    
+
     // Mock authentication - replace with actual database lookup
     pub async fn authenticate_user(
         &self,

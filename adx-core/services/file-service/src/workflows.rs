@@ -1,7 +1,9 @@
+use adx_shared::{
+    StandardWorkflowInput, StandardWorkflowOutput, ValidationResult, WorkflowContext,
+};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use chrono::{DateTime, Utc};
-use adx_shared::{WorkflowContext, StandardWorkflowInput, StandardWorkflowOutput, ValidationResult};
 
 // ===============================
 // FILE UPLOAD WORKFLOW
@@ -52,65 +54,71 @@ pub struct AiAnalysisResult {
 
 // Mock workflow function - will be replaced with actual Temporal workflow
 pub async fn file_upload_workflow(
-    input: StandardWorkflowInput<FileUploadData>
+    input: StandardWorkflowInput<FileUploadData>,
 ) -> Result<StandardWorkflowOutput<FileUploadResult>, String> {
     let file_id = Uuid::new_v4();
-    
+
     // Step 1: Validate file upload data
     let validation = validate_file_upload_activity(&input.data).await?;
     if !validation.is_valid {
         return Err(format!("Validation failed: {:?}", validation.errors));
     }
-    
+
     // Step 2: Check permissions
     check_file_upload_permissions_activity(
         &input.context.tenant_id,
         &input.context.user_id,
-        &input.data
-    ).await?;
-    
+        &input.data,
+    )
+    .await?;
+
     // Step 3: Store file
     let storage_path = store_file_activity(file_id, &input.data).await?;
-    
+
     // Step 4: Parallel processing
-    let (virus_scan_result, ai_analysis_result) = if input.data.enable_virus_scan || input.data.enable_ai_processing {
-        // Use Temporal's parallel execution
-        let virus_future = if input.data.enable_virus_scan {
-            Some(virus_scan_activity(file_id, &storage_path))
+    let (virus_scan_result, ai_analysis_result) =
+        if input.data.enable_virus_scan || input.data.enable_ai_processing {
+            // Use Temporal's parallel execution
+            let virus_future = if input.data.enable_virus_scan {
+                Some(virus_scan_activity(file_id, &storage_path))
+            } else {
+                None
+            };
+
+            let ai_future = if input.data.enable_ai_processing {
+                Some(ai_analysis_activity(
+                    file_id,
+                    &storage_path,
+                    &input.data.content_type,
+                ))
+            } else {
+                None
+            };
+
+            // Execute in parallel
+            let virus_result = if let Some(future) = virus_future {
+                Some(future.await?)
+            } else {
+                None
+            };
+
+            let ai_result = if let Some(future) = ai_future {
+                Some(future.await?)
+            } else {
+                None
+            };
+
+            (virus_result, ai_result)
         } else {
-            None
+            (None, None)
         };
-        
-        let ai_future = if input.data.enable_ai_processing {
-            Some(ai_analysis_activity(file_id, &storage_path, &input.data.content_type))
-        } else {
-            None
-        };
-        
-        // Execute in parallel
-        let virus_result = if let Some(future) = virus_future {
-            Some(future.await?)
-        } else {
-            None
-        };
-        
-        let ai_result = if let Some(future) = ai_future {
-            Some(future.await?)
-        } else {
-            None
-        };
-        
-        (virus_result, ai_result)
-    } else {
-        (None, None)
-    };
-    
+
     // Step 5: Create file metadata record
     create_file_metadata_activity(file_id, &input.data, &storage_path, &input.context).await?;
-    
+
     // Step 6: Publish file uploaded event
     publish_file_uploaded_event_activity(file_id, &input.context).await?;
-    
+
     let result = FileUploadResult {
         file_id,
         storage_path,
@@ -118,7 +126,7 @@ pub async fn file_upload_workflow(
         virus_scan_result,
         ai_analysis_result,
     };
-    
+
     Ok(StandardWorkflowOutput {
         id: file_id,
         status: adx_shared::WorkflowStatus::Completed,
@@ -166,34 +174,34 @@ pub struct FileShareResult {
 
 // Mock workflow function - will be replaced with actual Temporal workflow
 pub async fn file_sharing_workflow(
-    input: StandardWorkflowInput<FileShareData>
+    input: StandardWorkflowInput<FileShareData>,
 ) -> Result<StandardWorkflowOutput<FileShareResult>, String> {
     let share_id = Uuid::new_v4();
-    
+
     // Step 1: Validate file exists and permissions
     validate_file_access_activity(&input.data.file_id, &input.context).await?;
-    
+
     // Step 2: Create share record
     let share_url = create_file_share_activity(share_id, &input.data).await?;
-    
+
     // Step 3: Send notifications (if enabled)
     let notifications_sent = if input.data.notify_recipients {
         send_share_notifications_activity(&input.data.recipients, &share_url).await?
     } else {
         0
     };
-    
+
     // Step 4: Schedule expiration cleanup (if needed)
     if let Some(expiration) = input.data.expiration {
         schedule_share_cleanup_activity(share_id, expiration).await?;
     }
-    
+
     let result = FileShareResult {
         share_id,
         share_url,
         notifications_sent,
     };
-    
+
     Ok(StandardWorkflowOutput {
         id: share_id,
         status: adx_shared::WorkflowStatus::Completed,
@@ -209,22 +217,22 @@ pub async fn file_sharing_workflow(
 
 async fn validate_file_upload_activity(data: &FileUploadData) -> Result<ValidationResult, String> {
     let mut errors = Vec::new();
-    
+
     // Validate file size (100MB limit)
     if data.size > 100 * 1024 * 1024 {
         errors.push("File size exceeds 100MB limit".to_string());
     }
-    
+
     // Validate filename
     if data.filename.is_empty() {
         errors.push("Filename cannot be empty".to_string());
     }
-    
+
     // Validate content type
     if data.content_type.is_empty() {
         errors.push("Content type must be specified".to_string());
     }
-    
+
     Ok(ValidationResult {
         is_valid: errors.is_empty(),
         errors,
@@ -234,13 +242,13 @@ async fn validate_file_upload_activity(data: &FileUploadData) -> Result<Validati
 async fn check_file_upload_permissions_activity(
     tenant_id: &Uuid,
     user_id: &Option<Uuid>,
-    _data: &FileUploadData
+    _data: &FileUploadData,
 ) -> Result<(), String> {
     // Mock permission check - replace with actual implementation
     if user_id.is_none() {
         return Err("User must be authenticated to upload files".to_string());
     }
-    
+
     // Check tenant-specific upload permissions
     // This would typically query the database or permission service
     Ok(())
@@ -249,12 +257,12 @@ async fn check_file_upload_permissions_activity(
 async fn store_file_activity(file_id: Uuid, data: &FileUploadData) -> Result<String, String> {
     // Mock file storage - replace with actual S3/MinIO implementation
     let storage_path = format!("files/{}/{}", file_id, data.filename);
-    
+
     // TODO: Implement actual file storage
     // - Upload to S3 or MinIO
     // - Handle storage errors with retry
     // - Generate storage path
-    
+
     Ok(storage_path)
 }
 
@@ -270,7 +278,7 @@ async fn virus_scan_activity(file_id: Uuid, storage_path: &str) -> Result<VirusS
 async fn ai_analysis_activity(
     file_id: Uuid,
     storage_path: &str,
-    content_type: &str
+    content_type: &str,
 ) -> Result<AiAnalysisResult, String> {
     // Mock AI analysis - replace with actual AI processing
     Ok(AiAnalysisResult {
@@ -284,7 +292,7 @@ async fn create_file_metadata_activity(
     file_id: Uuid,
     data: &FileUploadData,
     storage_path: &str,
-    context: &WorkflowContext
+    context: &WorkflowContext,
 ) -> Result<(), String> {
     // Mock database insert - replace with actual database operation
     // This would create the file record in PostgreSQL
@@ -293,7 +301,7 @@ async fn create_file_metadata_activity(
 
 async fn publish_file_uploaded_event_activity(
     file_id: Uuid,
-    context: &WorkflowContext
+    context: &WorkflowContext,
 ) -> Result<(), String> {
     // Mock event publishing - replace with actual event bus
     Ok(())
@@ -301,7 +309,7 @@ async fn publish_file_uploaded_event_activity(
 
 async fn validate_file_access_activity(
     file_id: &Uuid,
-    context: &WorkflowContext
+    context: &WorkflowContext,
 ) -> Result<(), String> {
     // Mock file access validation
     Ok(())
@@ -309,7 +317,7 @@ async fn validate_file_access_activity(
 
 async fn create_file_share_activity(
     share_id: Uuid,
-    data: &FileShareData
+    data: &FileShareData,
 ) -> Result<String, String> {
     // Mock share creation
     let share_url = format!("https://app.adx.com/share/{}", share_id);
@@ -318,7 +326,7 @@ async fn create_file_share_activity(
 
 async fn send_share_notifications_activity(
     recipients: &[String],
-    share_url: &str
+    share_url: &str,
 ) -> Result<i32, String> {
     // Mock notification sending
     Ok(recipients.len() as i32)
@@ -326,7 +334,7 @@ async fn send_share_notifications_activity(
 
 async fn schedule_share_cleanup_activity(
     share_id: Uuid,
-    expiration: DateTime<Utc>
+    expiration: DateTime<Utc>,
 ) -> Result<(), String> {
     // Mock cleanup scheduling
     Ok(())

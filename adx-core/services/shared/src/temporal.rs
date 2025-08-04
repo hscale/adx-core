@@ -1,7 +1,7 @@
+use crate::types::{CorrelationId, TenantId, UserId};
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use chrono::{DateTime, Utc};
-use crate::types::{TenantId, UserId, CorrelationId};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct WorkflowContext {

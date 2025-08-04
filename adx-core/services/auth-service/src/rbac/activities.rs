@@ -1,11 +1,11 @@
 // RBAC Activities - Implementation of workflow activities
 // These are the concrete implementations called by Temporal workflows
 
-use uuid::Uuid;
-use chrono::{DateTime, Utc};
-use std::collections::HashMap;
 use crate::rbac::types::*;
 use adx_shared::{TenantId, UserId};
+use chrono::{DateTime, Utc};
+use std::collections::HashMap;
+use uuid::Uuid;
 
 // ============================================================================
 // ROLE ASSIGNMENT ACTIVITIES
@@ -46,19 +46,19 @@ pub async fn validate_role_assignment_activity(
 ) -> Result<ValidationResult, Box<dyn std::error::Error>> {
     let mut reasons = Vec::new();
     let mut recommendations = Vec::new();
-    
+
     // Check if user exists and is active
     // TODO: Implement database lookup
-    
+
     // Check if role exists in tenant
     // TODO: Implement role validation
-    
+
     // Check role hierarchy constraints
     // TODO: Implement hierarchy validation
-    
+
     // Check for conflicting roles (Segregation of Duties)
     // TODO: Implement SoD validation
-    
+
     // Validate expiration date
     if let Some(expires_at) = input.expires_at {
         if expires_at <= Utc::now() {
@@ -68,7 +68,7 @@ pub async fn validate_role_assignment_activity(
             recommendations.push("Consider shorter expiration period for security".to_string());
         }
     }
-    
+
     Ok(ValidationResult {
         is_valid: reasons.is_empty(),
         reasons,
@@ -81,7 +81,7 @@ pub async fn check_auto_approval_conditions_activity(
     input: &RoleAssignmentInput,
 ) -> Result<AutoApprovalResult, Box<dyn std::error::Error>> {
     let mut conditions_met = Vec::new();
-    
+
     // Check each auto-approval condition
     for condition in &input.auto_approve_conditions {
         match condition {
@@ -89,27 +89,27 @@ pub async fn check_auto_approval_conditions_activity(
                 // Check if user already has this role
                 // TODO: Implement database lookup
                 conditions_met.push(condition.clone());
-            },
+            }
             AutoApprovalCondition::LowerPrivilege => {
                 // Check if new role has fewer permissions than current roles
                 // TODO: Implement permission comparison
                 conditions_met.push(condition.clone());
-            },
+            }
             AutoApprovalCondition::TemporaryAssignment => {
                 if let Some(expires_at) = input.expires_at {
                     if expires_at <= Utc::now() + chrono::Duration::hours(24) {
                         conditions_met.push(condition.clone());
                     }
                 }
-            },
+            }
             AutoApprovalCondition::DepartmentHead => {
                 // Check if assigned_by is department head
                 // TODO: Implement department hierarchy lookup
                 conditions_met.push(condition.clone());
-            },
+            }
         }
     }
-    
+
     Ok(AutoApprovalResult {
         auto_approved: !conditions_met.is_empty(),
         approved_by: input.assigned_by, // System approval
@@ -123,17 +123,17 @@ pub async fn request_manual_approval_activity(
 ) -> Result<ApprovalRequest, Box<dyn std::error::Error>> {
     // TODO: Determine appropriate approver based on role and tenant policies
     let approver_id = input.assigned_by; // Placeholder
-    
+
     let request = ApprovalRequest {
         request_id: Uuid::new_v4(),
         approver_id,
         approval_url: format!("https://app.adx-core.com/approvals/{}", Uuid::new_v4()),
         expires_at: Utc::now() + chrono::Duration::hours(24),
     };
-    
+
     // TODO: Send approval notification
     tracing::info!("Approval requested: {:?}", request);
-    
+
     Ok(request)
 }
 
@@ -144,14 +144,18 @@ pub async fn execute_role_assignment_activity(
     let (assignment_input, approved_by) = input;
     let assignment_id = Uuid::new_v4();
     let assigned_at = Utc::now();
-    
+
     // TODO: Insert into database
-    tracing::info!("Executing role assignment: user={}, role={}, approved_by={:?}", 
-                  assignment_input.user_id, assignment_input.role_id, approved_by);
-    
+    tracing::info!(
+        "Executing role assignment: user={}, role={}, approved_by={:?}",
+        assignment_input.user_id,
+        assignment_input.role_id,
+        approved_by
+    );
+
     // TODO: Get effective permissions for the role
     let effective_permissions = vec![]; // Placeholder
-    
+
     Ok(AssignmentResult {
         assignment_id,
         assigned_at,
@@ -164,7 +168,10 @@ pub async fn create_role_assignment_audit_activity(
     result: &AssignmentResult,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // TODO: Insert audit record with full context
-    tracing::info!("Creating audit record for assignment: {}", result.assignment_id);
+    tracing::info!(
+        "Creating audit record for assignment: {}",
+        result.assignment_id
+    );
     Ok(())
 }
 
@@ -177,7 +184,10 @@ pub async fn notify_user_role_assigned_activity(
     result: &AssignmentResult,
 ) -> Result<(), Box<dyn std::error::Error>> {
     // TODO: Send email/in-app notification to user
-    tracing::info!("Notifying user about role assignment: {}", result.assignment_id);
+    tracing::info!(
+        "Notifying user about role assignment: {}",
+        result.assignment_id
+    );
     Ok(())
 }
 
@@ -273,7 +283,10 @@ pub async fn initialize_permission_audit_activity(
         audit_id: Uuid::new_v4(),
         tenant_id: input.tenant_id,
         started_at: Utc::now(),
-        scope_description: format!("{:?} audit for tenant {}", input.audit_type, input.tenant_id),
+        scope_description: format!(
+            "{:?} audit for tenant {}",
+            input.audit_type, input.tenant_id
+        ),
     })
 }
 
@@ -318,9 +331,9 @@ pub async fn analyze_security_violations_activity(
     data: &(UserPermissionData, RoleHierarchyData, PermissionUsageData),
 ) -> Result<SecurityAnalysis, Box<dyn std::error::Error>> {
     let (user_data, role_data, permission_data) = data;
-    
+
     let mut violations = Vec::new();
-    
+
     // Check for over-privileged users
     for user_id in &permission_data.over_privileged_users {
         violations.push(SecurityViolation {
@@ -330,7 +343,7 @@ pub async fn analyze_security_violations_activity(
             description: "User has more permissions than necessary for their role".to_string(),
         });
     }
-    
+
     // Check for orphaned roles
     for role_id in &role_data.orphaned_roles {
         violations.push(SecurityViolation {
@@ -340,9 +353,9 @@ pub async fn analyze_security_violations_activity(
             description: "Role exists but is not assigned to any users".to_string(),
         });
     }
-    
+
     let risk_score = violations.len() as f32 * 10.0; // Simple calculation
-    
+
     Ok(SecurityAnalysis {
         violations,
         risk_score,
@@ -376,31 +389,31 @@ pub async fn assess_security_threat_activity(
     input: &SecurityIncidentInput,
 ) -> Result<ThreatAssessment, Box<dyn std::error::Error>> {
     let mut immediate_actions = Vec::new();
-    
+
     match input.incident_type {
         IncidentType::SuspiciousLogin => {
             immediate_actions.push(SecurityAction::SessionTermination);
-        },
+        }
         IncidentType::PrivilegeEscalation => {
             immediate_actions.push(SecurityAction::PermissionRevocation);
             immediate_actions.push(SecurityAction::AlertSecurityTeam);
-        },
+        }
         IncidentType::UnauthorizedAccess => {
             immediate_actions.push(SecurityAction::AccountLockout);
             immediate_actions.push(SecurityAction::AlertSecurityTeam);
-        },
+        }
         IncidentType::DataExfiltration => {
             immediate_actions.push(SecurityAction::AccountLockout);
             immediate_actions.push(SecurityAction::AlertSecurityTeam);
             immediate_actions.push(SecurityAction::InitiateInvestigation);
-        },
+        }
         IncidentType::MaliciousActivity => {
             immediate_actions.push(SecurityAction::AccountLockout);
             immediate_actions.push(SecurityAction::AlertSecurityTeam);
             immediate_actions.push(SecurityAction::InitiateInvestigation);
-        },
+        }
     }
-    
+
     Ok(ThreatAssessment {
         threat_level: input.severity.clone(),
         immediate_actions_required: immediate_actions,
@@ -433,10 +446,10 @@ pub async fn initiate_security_investigation_activity(
     input: &SecurityIncidentInput,
 ) -> Result<InvestigationContext, Box<dyn std::error::Error>> {
     let investigation_id = Uuid::new_v4();
-    
+
     // TODO: Create investigation case, assign investigators
     tracing::info!("Initiating investigation: {}", investigation_id);
-    
+
     Ok(InvestigationContext {
         initiated: true,
         investigation_id,

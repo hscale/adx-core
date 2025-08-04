@@ -1,13 +1,13 @@
 use crate::tenants::types::*;
 use crate::tenants::workflows::*;
+use adx_shared::{DatabaseManager, TenantId};
+use chrono::{DateTime, Utc};
+use redis::Client as RedisClient;
 use std::sync::Arc;
 use uuid::Uuid;
-use chrono::{DateTime, Utc};
-use adx_shared::{TenantId, DatabaseManager};
-use redis::Client as RedisClient;
 
 /// Tenant Service - Following Temporal-First Architecture
-/// 
+///
 /// TEMPORAL-FIRST PRINCIPLE:
 /// - Simple operations: Direct database/cache access for <10ms response
 /// - Complex operations: Temporal workflows for multi-step processes
@@ -19,91 +19,96 @@ pub struct TenantService {
 impl TenantService {
     pub async fn new(db: Arc<DatabaseManager>) -> Result<Self, Box<dyn std::error::Error>> {
         let redis = RedisClient::open("redis://localhost:6379")?;
-        
-        Ok(Self {
-            db,
-            redis,
-        })
+
+        Ok(Self { db, redis })
     }
 
     // ==================== FAST OPERATIONS (Direct API) ====================
-    
+
     /// Get tenant details - Fast operation with caching
-    pub async fn get_tenant(&self, tenant_id: TenantId) -> Result<Option<TenantDetails>, TenantError> {
+    pub async fn get_tenant(
+        &self,
+        tenant_id: TenantId,
+    ) -> Result<Option<TenantDetails>, TenantError> {
         // Try cache first for fast response
         if let Ok(cached_tenant) = self.get_tenant_from_cache(&tenant_id).await {
             return Ok(Some(cached_tenant));
         }
-        
+
         // Fallback to database
         let tenant = self.get_tenant_from_database(&tenant_id).await?;
-        
+
         // Cache for future requests
         if let Some(ref tenant_data) = tenant {
             let _ = self.cache_tenant(tenant_data).await;
         }
-        
+
         Ok(tenant)
     }
-    
+
     /// List tenants with filtering and pagination - Fast operation
-    pub async fn list_tenants(&self, query: TenantListQuery) -> Result<TenantListResponse, TenantError> {
+    pub async fn list_tenants(
+        &self,
+        query: TenantListQuery,
+    ) -> Result<TenantListResponse, TenantError> {
         let limit = query.limit.unwrap_or(50).min(100); // Max 100 items
         let offset = query.offset.unwrap_or(0);
-        
+
         // Build query based on filters
         let mut conditions = Vec::new();
         let mut params: Vec<String> = Vec::new();
-        
+
         if let Some(ref status) = query.status {
             conditions.push("status = $1".to_string());
             params.push(status.to_string());
         }
-        
+
         if let Some(ref plan) = query.plan {
             conditions.push(format!("plan = ${}", params.len() + 1));
             params.push(plan.to_string());
         }
-        
+
         if let Some(ref search) = query.search {
             conditions.push(format!("(name ILIKE ${})", params.len() + 1));
             let search_pattern = format!("%{}%", search);
             params.push(search_pattern);
         }
-        
+
         // Execute query (simplified - in real implementation would use actual SQL)
-        let tenants = self.execute_tenant_list_query(conditions, params, limit, offset).await?;
+        let tenants = self
+            .execute_tenant_list_query(conditions, params, limit, offset)
+            .await?;
         let total_count = self.get_tenant_count(query.status, query.plan).await?;
         let tenants_len = tenants.len() as u32;
-        
+
         Ok(TenantListResponse {
             tenants,
             total_count,
             has_more: (offset + tenants_len) < total_count,
         })
     }
-    
+
     /// Update tenant information - Fast operation for simple updates
     pub async fn update_tenant(
-        &self, 
-        tenant_id: TenantId, 
-        request: TenantUpdateRequest
+        &self,
+        tenant_id: TenantId,
+        request: TenantUpdateRequest,
     ) -> Result<TenantDetails, TenantError> {
         // Validate update request
         self.validate_tenant_update(&request)?;
-        
+
         // Update database
         let updated_tenant = self.update_tenant_in_database(&tenant_id, &request).await?;
-        
+
         // Invalidate cache
         let _ = self.invalidate_tenant_cache(&tenant_id).await;
-        
+
         // Cache updated tenant
         let _ = self.cache_tenant(&updated_tenant).await;
-        
+
         Ok(updated_tenant)
     }
-    
+
     /// Update tenant status - Fast operation
     pub async fn update_tenant_status(
         &self,
@@ -111,51 +116,59 @@ impl TenantService {
         status: TenantStatus,
     ) -> Result<TenantDetails, TenantError> {
         // Update status in database
-        let updated_tenant = self.update_tenant_status_in_database(&tenant_id, &status).await?;
-        
+        let updated_tenant = self
+            .update_tenant_status_in_database(&tenant_id, &status)
+            .await?;
+
         // Invalidate cache
         let _ = self.invalidate_tenant_cache(&tenant_id).await;
-        
+
         // Cache updated tenant
         let _ = self.cache_tenant(&updated_tenant).await;
-        
+
         Ok(updated_tenant)
     }
-    
+
     /// Get tenant billing information - Fast operation with caching
-    pub async fn get_tenant_billing(&self, tenant_id: TenantId) -> Result<TenantBillingInfo, TenantError> {
+    pub async fn get_tenant_billing(
+        &self,
+        tenant_id: TenantId,
+    ) -> Result<TenantBillingInfo, TenantError> {
         // Try cache first
         if let Ok(cached_billing) = self.get_billing_from_cache(&tenant_id).await {
             return Ok(cached_billing);
         }
-        
+
         // Query billing data
         let billing = self.get_billing_from_database(&tenant_id).await?;
-        
+
         // Cache for future requests
         let _ = self.cache_billing(&tenant_id, &billing).await;
-        
+
         Ok(billing)
     }
-    
+
     /// Get tenant usage statistics - Fast operation with caching
-    pub async fn get_tenant_usage(&self, tenant_id: TenantId) -> Result<TenantUsageStats, TenantError> {
+    pub async fn get_tenant_usage(
+        &self,
+        tenant_id: TenantId,
+    ) -> Result<TenantUsageStats, TenantError> {
         // Try cache first (usage stats cached for 5 minutes)
         if let Ok(cached_usage) = self.get_usage_from_cache(&tenant_id).await {
             return Ok(cached_usage);
         }
-        
+
         // Calculate current usage
         let usage = self.calculate_tenant_usage(&tenant_id).await?;
-        
+
         // Cache for 5 minutes
         let _ = self.cache_usage(&tenant_id, &usage, 300).await;
-        
+
         Ok(usage)
     }
 
     // ==================== COMPLEX OPERATIONS (Temporal Workflows) ====================
-    
+
     /// Create tenant - Complex workflow: validation → provisioning → activation → notifications
     pub async fn create_tenant_workflow(
         &self,
@@ -163,34 +176,39 @@ impl TenantService {
     ) -> Result<TenantCreationResponse, TenantError> {
         // Validate request
         self.validate_tenant_creation(&request)?;
-        
+
         // Create basic tenant record
         let tenant = self.create_basic_tenant_record(&request).await?;
-        
+
         // Start provisioning workflow
         let workflow_id = format!("tenant_provisioning_{}", Uuid::new_v4());
-        
+
         let provisioning_input = TenantProvisioningInput {
             tenant_id: tenant.id,
             plan: request.plan.clone(),
             resource_requirements: ResourceRequirements {
                 database_schema: true,
                 storage_bucket: true,
-                cdn_setup: matches!(request.plan, TenantPlan::Professional | TenantPlan::Enterprise),
+                cdn_setup: matches!(
+                    request.plan,
+                    TenantPlan::Professional | TenantPlan::Enterprise
+                ),
                 monitoring_setup: true,
                 backup_setup: !matches!(request.plan, TenantPlan::Free),
             },
             features_to_enable: self.get_plan_features(&request.plan),
-            notification_settings: request.initial_settings
+            notification_settings: request
+                .initial_settings
                 .as_ref()
                 .map(|s| s.notification_preferences.clone())
                 .unwrap_or_default(),
         };
-        
+
         // Execute workflow (in real implementation, would use Temporal client)
-        let _workflow_result = tenant_provisioning_workflow(provisioning_input).await
+        let _workflow_result = tenant_provisioning_workflow(provisioning_input)
+            .await
             .map_err(|e| TenantError::WorkflowFailed(e))?;
-        
+
         Ok(TenantCreationResponse {
             tenant,
             workflow_id,
@@ -198,27 +216,30 @@ impl TenantService {
             estimated_completion_minutes: 15,
         })
     }
-    
+
     /// Delete tenant - Complex workflow: validation → backup → cleanup → notifications
     pub async fn delete_tenant_workflow(&self, tenant_id: TenantId) -> Result<String, TenantError> {
         // Validate deletion
-        let tenant = self.get_tenant(tenant_id).await?
+        let tenant = self
+            .get_tenant(tenant_id)
+            .await?
             .ok_or(TenantError::NotFound)?;
-        
+
         if tenant.status == TenantStatus::Deleted {
             return Err(TenantError::AlreadyDeleted);
         }
-        
+
         // Start deletion workflow
         let workflow_id = format!("tenant_deletion_{}", Uuid::new_v4());
-        
+
         // Execute workflow (in real implementation, would use Temporal client)
-        let _workflow_result = tenant_deletion_workflow(tenant_id).await
+        let _workflow_result = tenant_deletion_workflow(tenant_id)
+            .await
             .map_err(|e| TenantError::WorkflowFailed(e))?;
-        
+
         Ok(workflow_id)
     }
-    
+
     /// Provision tenant resources - Complex workflow
     pub async fn provision_tenant_workflow(
         &self,
@@ -226,14 +247,15 @@ impl TenantService {
         input: TenantProvisioningInput,
     ) -> Result<String, TenantError> {
         let workflow_id = format!("tenant_provisioning_{}", Uuid::new_v4());
-        
+
         // Execute workflow
-        let _workflow_result = tenant_provisioning_workflow(input).await
+        let _workflow_result = tenant_provisioning_workflow(input)
+            .await
             .map_err(|e| TenantError::WorkflowFailed(e))?;
-        
+
         Ok(workflow_id)
     }
-    
+
     /// Upgrade tenant plan - Complex workflow
     pub async fn upgrade_tenant_workflow(
         &self,
@@ -241,14 +263,15 @@ impl TenantService {
         input: TenantUpgradeInput,
     ) -> Result<String, TenantError> {
         let workflow_id = format!("tenant_upgrade_{}", Uuid::new_v4());
-        
+
         // Execute workflow
-        let _workflow_result = tenant_upgrade_workflow(input).await
+        let _workflow_result = tenant_upgrade_workflow(input)
+            .await
             .map_err(|e| TenantError::WorkflowFailed(e))?;
-        
+
         Ok(workflow_id)
     }
-    
+
     /// Monitor tenant health - Complex workflow
     pub async fn monitor_tenant_workflow(
         &self,
@@ -256,33 +279,40 @@ impl TenantService {
         input: TenantMonitoringInput,
     ) -> Result<String, TenantError> {
         let workflow_id = format!("tenant_monitoring_{}", Uuid::new_v4());
-        
+
         // Execute workflow
-        let _workflow_result = tenant_monitoring_workflow(input).await
+        let _workflow_result = tenant_monitoring_workflow(input)
+            .await
             .map_err(|e| TenantError::WorkflowFailed(e))?;
-        
+
         Ok(workflow_id)
     }
 
     // ==================== PRIVATE HELPER METHODS ====================
-    
-    async fn get_tenant_from_cache(&self, _tenant_id: &TenantId) -> Result<TenantDetails, TenantError> {
+
+    async fn get_tenant_from_cache(
+        &self,
+        _tenant_id: &TenantId,
+    ) -> Result<TenantDetails, TenantError> {
         // Implementation would use Redis to get cached tenant data
         // For now, return error to fallback to database
         Err(TenantError::CacheNotFound)
     }
-    
+
     async fn cache_tenant(&self, _tenant: &TenantDetails) -> Result<(), TenantError> {
         // Implementation would cache tenant data in Redis with TTL
         Ok(())
     }
-    
+
     async fn invalidate_tenant_cache(&self, _tenant_id: &TenantId) -> Result<(), TenantError> {
         // Implementation would remove tenant from Redis cache
         Ok(())
     }
-    
-    async fn get_tenant_from_database(&self, tenant_id: &TenantId) -> Result<Option<TenantDetails>, TenantError> {
+
+    async fn get_tenant_from_database(
+        &self,
+        tenant_id: &TenantId,
+    ) -> Result<Option<TenantDetails>, TenantError> {
         // Implementation would query PostgreSQL for tenant data
         // For now, return sample data
         Ok(Some(TenantDetails {
@@ -332,7 +362,7 @@ impl TenantService {
             last_activity: Some(Utc::now() - chrono::Duration::hours(2)),
         }))
     }
-    
+
     async fn execute_tenant_list_query(
         &self,
         _conditions: Vec<String>,
@@ -343,84 +373,110 @@ impl TenantService {
         // Implementation would execute SQL query with conditions
         // For now, return sample data
         let mut tenants = Vec::new();
-        
+
         for i in 0..limit.min(3) {
             tenants.push(TenantSummary {
                 id: Uuid::new_v4(),
                 name: format!("Tenant {}", i + 1),
                 slug: format!("tenant-{}", i + 1),
-                status: if i == 0 { TenantStatus::Active } else { TenantStatus::Provisioning },
-                plan: if i == 0 { TenantPlan::Enterprise } else { TenantPlan::Professional },
+                status: if i == 0 {
+                    TenantStatus::Active
+                } else {
+                    TenantStatus::Provisioning
+                },
+                plan: if i == 0 {
+                    TenantPlan::Enterprise
+                } else {
+                    TenantPlan::Professional
+                },
                 created_at: Utc::now() - chrono::Duration::days(30),
                 last_activity: Some(Utc::now() - chrono::Duration::hours(i as i64 + 1)),
                 user_count: (i + 1) * 25,
             });
         }
-        
+
         Ok(tenants)
     }
-    
-    async fn get_tenant_count(&self, _status: Option<TenantStatus>, _plan: Option<TenantPlan>) -> Result<u32, TenantError> {
+
+    async fn get_tenant_count(
+        &self,
+        _status: Option<TenantStatus>,
+        _plan: Option<TenantPlan>,
+    ) -> Result<u32, TenantError> {
         // Implementation would count tenants in database with filters
         Ok(3)
     }
-    
+
     fn validate_tenant_update(&self, _request: &TenantUpdateRequest) -> Result<(), TenantError> {
         // Validate update request fields
         Ok(())
     }
-    
+
     async fn update_tenant_in_database(
-        &self, 
-        tenant_id: &TenantId, 
-        request: &TenantUpdateRequest
+        &self,
+        tenant_id: &TenantId,
+        request: &TenantUpdateRequest,
     ) -> Result<TenantDetails, TenantError> {
         // Implementation would update tenant in PostgreSQL
         // For now, return updated sample data
-        let mut tenant = self.get_tenant_from_database(tenant_id).await?
+        let mut tenant = self
+            .get_tenant_from_database(tenant_id)
+            .await?
             .ok_or(TenantError::NotFound)?;
-        
+
         if let Some(ref name) = request.name {
             tenant.name = name.clone();
         }
-        
+
         if let Some(ref billing_email) = request.billing_email {
             tenant.billing_email = billing_email.clone();
         }
-        
+
         if let Some(ref settings) = request.settings {
             tenant.settings = settings.clone();
         }
-        
+
         tenant.updated_at = Utc::now();
-        
+
         Ok(tenant)
     }
-    
+
     async fn update_tenant_status_in_database(
         &self,
         tenant_id: &TenantId,
         status: &TenantStatus,
     ) -> Result<TenantDetails, TenantError> {
         // Implementation would update status in PostgreSQL
-        let mut tenant = self.get_tenant_from_database(tenant_id).await?
+        let mut tenant = self
+            .get_tenant_from_database(tenant_id)
+            .await?
             .ok_or(TenantError::NotFound)?;
-        
+
         tenant.status = status.clone();
         tenant.updated_at = Utc::now();
-        
+
         Ok(tenant)
     }
-    
-    async fn get_billing_from_cache(&self, _tenant_id: &TenantId) -> Result<TenantBillingInfo, TenantError> {
+
+    async fn get_billing_from_cache(
+        &self,
+        _tenant_id: &TenantId,
+    ) -> Result<TenantBillingInfo, TenantError> {
         Err(TenantError::CacheNotFound)
     }
-    
-    async fn cache_billing(&self, _tenant_id: &TenantId, _billing: &TenantBillingInfo) -> Result<(), TenantError> {
+
+    async fn cache_billing(
+        &self,
+        _tenant_id: &TenantId,
+        _billing: &TenantBillingInfo,
+    ) -> Result<(), TenantError> {
         Ok(())
     }
-    
-    async fn get_billing_from_database(&self, tenant_id: &TenantId) -> Result<TenantBillingInfo, TenantError> {
+
+    async fn get_billing_from_database(
+        &self,
+        tenant_id: &TenantId,
+    ) -> Result<TenantBillingInfo, TenantError> {
         // Implementation would query billing data from database
         Ok(TenantBillingInfo {
             tenant_id: *tenant_id,
@@ -431,15 +487,13 @@ impl TenantService {
                 end_date: Utc::now() + chrono::Duration::days(15),
                 is_current: true,
             },
-            charges: vec![
-                BillingCharge {
-                    description: "Monthly subscription".to_string(),
-                    amount: 99.00,
-                    currency: "USD".to_string(),
-                    charge_type: ChargeType::Subscription,
-                    date: Utc::now() - chrono::Duration::days(15),
-                },
-            ],
+            charges: vec![BillingCharge {
+                description: "Monthly subscription".to_string(),
+                amount: 99.00,
+                currency: "USD".to_string(),
+                charge_type: ChargeType::Subscription,
+                date: Utc::now() - chrono::Duration::days(15),
+            }],
             payment_method: Some(PaymentMethod {
                 method_type: "credit_card".to_string(),
                 last_four: "4242".to_string(),
@@ -448,16 +502,27 @@ impl TenantService {
             billing_status: BillingStatus::Current,
         })
     }
-    
-    async fn get_usage_from_cache(&self, _tenant_id: &TenantId) -> Result<TenantUsageStats, TenantError> {
+
+    async fn get_usage_from_cache(
+        &self,
+        _tenant_id: &TenantId,
+    ) -> Result<TenantUsageStats, TenantError> {
         Err(TenantError::CacheNotFound)
     }
-    
-    async fn cache_usage(&self, _tenant_id: &TenantId, _usage: &TenantUsageStats, _ttl: u32) -> Result<(), TenantError> {
+
+    async fn cache_usage(
+        &self,
+        _tenant_id: &TenantId,
+        _usage: &TenantUsageStats,
+        _ttl: u32,
+    ) -> Result<(), TenantError> {
         Ok(())
     }
-    
-    async fn calculate_tenant_usage(&self, tenant_id: &TenantId) -> Result<TenantUsageStats, TenantError> {
+
+    async fn calculate_tenant_usage(
+        &self,
+        tenant_id: &TenantId,
+    ) -> Result<TenantUsageStats, TenantError> {
         // Implementation would calculate usage from various data sources
         Ok(TenantUsageStats {
             tenant_id: *tenant_id,
@@ -533,13 +598,19 @@ impl TenantService {
             },
         })
     }
-    
-    fn validate_tenant_creation(&self, _request: &TenantCreationRequest) -> Result<(), TenantError> {
+
+    fn validate_tenant_creation(
+        &self,
+        _request: &TenantCreationRequest,
+    ) -> Result<(), TenantError> {
         // Validate slug uniqueness, email formats, plan availability
         Ok(())
     }
-    
-    async fn create_basic_tenant_record(&self, request: &TenantCreationRequest) -> Result<TenantDetails, TenantError> {
+
+    async fn create_basic_tenant_record(
+        &self,
+        request: &TenantCreationRequest,
+    ) -> Result<TenantDetails, TenantError> {
         // Implementation would create basic tenant record in database
         Ok(TenantDetails {
             id: Uuid::new_v4(),
@@ -549,39 +620,42 @@ impl TenantService {
             plan: request.plan.clone(),
             owner_email: request.owner_email.clone(),
             billing_email: request.billing_email.clone(),
-            settings: request.initial_settings.clone().unwrap_or_else(|| TenantSettings {
-                timezone: "UTC".to_string(),
-                locale: "en_US".to_string(),
-                features_enabled: self.get_plan_features(&request.plan),
-                integrations: vec![],
-                security_settings: SecuritySettings {
-                    enforce_2fa: false,
-                    session_timeout_minutes: 60,
-                    password_policy: PasswordPolicy {
-                        min_length: 8,
-                        require_uppercase: true,
-                        require_lowercase: true,
-                        require_numbers: true,
-                        require_symbols: false,
-                        max_age_days: Some(90),
+            settings: request
+                .initial_settings
+                .clone()
+                .unwrap_or_else(|| TenantSettings {
+                    timezone: "UTC".to_string(),
+                    locale: "en_US".to_string(),
+                    features_enabled: self.get_plan_features(&request.plan),
+                    integrations: vec![],
+                    security_settings: SecuritySettings {
+                        enforce_2fa: false,
+                        session_timeout_minutes: 60,
+                        password_policy: PasswordPolicy {
+                            min_length: 8,
+                            require_uppercase: true,
+                            require_lowercase: true,
+                            require_numbers: true,
+                            require_symbols: false,
+                            max_age_days: Some(90),
+                        },
+                        ip_whitelist: vec![],
+                        allowed_domains: vec![],
                     },
-                    ip_whitelist: vec![],
-                    allowed_domains: vec![],
-                },
-                notification_preferences: NotificationPreferences {
-                    email_notifications: true,
-                    sms_notifications: false,
-                    webhook_url: None,
-                    notification_types: vec!["billing".to_string(), "security".to_string()],
-                },
-            }),
+                    notification_preferences: NotificationPreferences {
+                        email_notifications: true,
+                        sms_notifications: false,
+                        webhook_url: None,
+                        notification_types: vec!["billing".to_string(), "security".to_string()],
+                    },
+                }),
             resource_limits: self.get_plan_limits(&request.plan),
             created_at: Utc::now(),
             updated_at: Utc::now(),
             last_activity: None,
         })
     }
-    
+
     fn get_plan_features(&self, plan: &TenantPlan) -> Vec<String> {
         match plan {
             TenantPlan::Free => vec!["basic_workflows".to_string()],
@@ -604,7 +678,7 @@ impl TenantService {
             TenantPlan::Custom => vec![], // Custom features configured separately
         }
     }
-    
+
     fn get_plan_limits(&self, plan: &TenantPlan) -> ResourceLimits {
         match plan {
             TenantPlan::Free => ResourceLimits {
@@ -668,31 +742,31 @@ impl Default for NotificationPreferences {
 pub enum TenantError {
     #[error("Tenant not found")]
     NotFound,
-    
+
     #[error("Tenant already exists")]
     AlreadyExists,
-    
+
     #[error("Tenant already deleted")]
     AlreadyDeleted,
-    
+
     #[error("Invalid tenant data: {0}")]
     InvalidData(String),
-    
+
     #[error("Database error: {0}")]
     Database(#[from] sqlx::Error),
-    
+
     #[error("Cache error")]
     CacheNotFound,
-    
+
     #[error("Workflow failed: {0}")]
     WorkflowFailed(String),
-    
+
     #[error("Permission denied")]
     PermissionDenied,
-    
+
     #[error("Plan limit exceeded: {0}")]
     PlanLimitExceeded(String),
-    
+
     #[error("Billing error: {0}")]
     BillingError(String),
 }

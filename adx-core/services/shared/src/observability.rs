@@ -1,7 +1,7 @@
-use tracing_subscriber::EnvFilter;
-use prometheus::{Counter, Histogram, Gauge, Registry, Opts};
-use std::sync::Arc;
+use prometheus::{Counter, Gauge, Histogram, Opts, Registry};
 use std::collections::HashMap;
+use std::sync::Arc;
+use tracing_subscriber::EnvFilter;
 
 pub struct ObservabilityManager {
     metrics_registry: Arc<Registry>,
@@ -14,32 +14,39 @@ pub struct ObservabilityManager {
 impl ObservabilityManager {
     pub fn new() -> Self {
         let registry = Arc::new(Registry::new());
-        
+
         let request_counter = Counter::with_opts(
             Opts::new("http_requests_total", "Total number of HTTP requests")
-                .const_labels(HashMap::new())
-        ).unwrap();
-        
-        let request_duration = Histogram::with_opts(
-            prometheus::HistogramOpts::new(
-                "http_request_duration_seconds",
-                "HTTP request duration in seconds"
-            )
-        ).unwrap();
-        
-        let active_connections = Gauge::with_opts(
-            Opts::new("active_connections", "Number of active connections")
-        ).unwrap();
-        
-        let error_counter = Counter::with_opts(
-            Opts::new("errors_total", "Total number of errors")
-        ).unwrap();
-        
-        registry.register(Box::new(request_counter.clone())).unwrap();
-        registry.register(Box::new(request_duration.clone())).unwrap();
-        registry.register(Box::new(active_connections.clone())).unwrap();
+                .const_labels(HashMap::new()),
+        )
+        .unwrap();
+
+        let request_duration = Histogram::with_opts(prometheus::HistogramOpts::new(
+            "http_request_duration_seconds",
+            "HTTP request duration in seconds",
+        ))
+        .unwrap();
+
+        let active_connections = Gauge::with_opts(Opts::new(
+            "active_connections",
+            "Number of active connections",
+        ))
+        .unwrap();
+
+        let error_counter =
+            Counter::with_opts(Opts::new("errors_total", "Total number of errors")).unwrap();
+
+        registry
+            .register(Box::new(request_counter.clone()))
+            .unwrap();
+        registry
+            .register(Box::new(request_duration.clone()))
+            .unwrap();
+        registry
+            .register(Box::new(active_connections.clone()))
+            .unwrap();
         registry.register(Box::new(error_counter.clone())).unwrap();
-        
+
         Self {
             metrics_registry: registry,
             request_counter,
@@ -48,15 +55,15 @@ impl ObservabilityManager {
             error_counter,
         }
     }
-    
+
     pub fn record_request(&self, method: &str, path: &str, status: u16, duration: f64) {
         self.request_counter.inc();
         self.request_duration.observe(duration);
-        
+
         if status >= 400 {
             self.error_counter.inc();
         }
-        
+
         tracing::info!(
             method = method,
             path = path,
@@ -65,13 +72,19 @@ impl ObservabilityManager {
             "HTTP request completed"
         );
     }
-    
+
     pub fn set_active_connections(&self, count: i64) {
         self.active_connections.set(count as f64);
     }
-    
+
     pub fn registry(&self) -> Arc<Registry> {
         self.metrics_registry.clone()
+    }
+}
+
+impl Default for ObservabilityManager {
+    fn default() -> Self {
+        Self::new()
     }
 }
 
@@ -94,32 +107,33 @@ pub struct HealthChecker {
 
 impl HealthChecker {
     pub fn new() -> Self {
-        Self {
-            checks: Vec::new(),
-        }
+        Self { checks: Vec::new() }
     }
-    
+
     pub fn add_check(&mut self, check: Box<dyn HealthCheck>) {
         self.checks.push(check);
     }
-    
+
     pub async fn check_all(&self) -> HashMap<String, HealthStatus> {
         let mut results = HashMap::new();
-        
+
         for check in &self.checks {
             let status = check.check().await;
             results.insert(check.name().to_string(), status);
         }
-        
+
         results
     }
 }
 
+impl Default for HealthChecker {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 pub fn init_tracing() {
-    let env_filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("info"));
-    
-    tracing_subscriber::fmt()
-        .with_env_filter(env_filter)
-        .init();
+    let env_filter = EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("info"));
+
+    tracing_subscriber::fmt().with_env_filter(env_filter).init();
 }

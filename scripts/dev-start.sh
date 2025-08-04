@@ -8,6 +8,9 @@ if ! docker info > /dev/null 2>&1; then
     exit 1
 fi
 
+# Navigate to the adx-core project directory
+cd "$(dirname "$0")/../adx-core"
+
 # Start infrastructure services
 echo "📦 Starting infrastructure services..."
 cd infrastructure/docker
@@ -91,5 +94,5 @@ echo ""
 echo "Press Ctrl+C to stop all services"
 
 # Wait for interrupt
-trap "echo '🛑 Stopping services...'; kill $API_GATEWAY_PID $AUTH_SERVICE_PID $USER_SERVICE_PID $FILE_SERVICE_PID $WORKFLOW_SERVICE_PID 2>/dev/null; cd infrastructure/docker; docker compose -f docker-compose.dev.yml down; echo '✅ All services stopped'" EXIT
+trap "echo '🛑 Stopping services...'; kill $API_GATEWAY_PID $AUTH_SERVICE_PID $USER_SERVICE_PID $FILE_SERVICE_PID $WORKFLOW_SERVICE_PID $TENANT_SERVICE_PID 2>/dev/null; cd infrastructure/docker; docker compose -f docker-compose.dev.yml down; echo '✅ All services stopped'" EXIT
 wait

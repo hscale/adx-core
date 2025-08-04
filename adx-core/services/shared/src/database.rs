@@ -1,7 +1,8 @@
-use sqlx::PgPool;
-use uuid::Uuid;
-use async_trait::async_trait;
 use crate::types::TenantId;
+use async_trait::async_trait;
+use sqlx::PgPool;
+use std::sync::Arc;
+use uuid::Uuid;
 
 #[derive(Debug, Clone)]
 pub struct DatabaseConfig {
@@ -13,8 +14,9 @@ pub struct DatabaseConfig {
 }
 
 pub struct DatabaseManager {
-    primary_pool: PgPool,
-    replica_pools: Vec<PgPool>,
+    primary_pool: Arc<sqlx::PgPool>,
+    replica_pools: Vec<Arc<sqlx::PgPool>>,
+    #[allow(dead_code)]
     config: DatabaseConfig,
 }
 
@@ -29,32 +31,32 @@ impl DatabaseManager {
         };
         Self::with_config(config).await
     }
-    
+
     pub async fn with_config(config: DatabaseConfig) -> Result<Self, sqlx::Error> {
-        let primary_pool = PgPool::connect(&config.primary_url).await?;
-        
+        let primary_pool = Arc::new(PgPool::connect(&config.primary_url).await?);
+
         let mut replica_pools = Vec::new();
         for replica_url in &config.replica_urls {
-            let pool = PgPool::connect(replica_url).await?;
+            let pool = Arc::new(PgPool::connect(replica_url).await?);
             replica_pools.push(pool);
         }
-        
+
         Ok(Self {
             primary_pool,
             replica_pools,
             config,
         })
     }
-    
+
     pub fn primary(&self) -> &PgPool {
-        &self.primary_pool
+        &*self.primary_pool
     }
-    
+
     pub fn replica(&self) -> &PgPool {
         if self.replica_pools.is_empty() {
-            &self.primary_pool
+            &*self.primary_pool
         } else {
-            &self.replica_pools[0]
+            &*self.replica_pools[0]
         }
     }
 }
@@ -63,7 +65,12 @@ impl DatabaseManager {
 pub trait Repository<T>: Send + Sync {
     async fn create(&self, tenant_id: TenantId, entity: &T) -> Result<T, sqlx::Error>;
     async fn get_by_id(&self, tenant_id: TenantId, id: Uuid) -> Result<Option<T>, sqlx::Error>;
-    async fn list(&self, tenant_id: TenantId, limit: i64, offset: i64) -> Result<Vec<T>, sqlx::Error>;
+    async fn list(
+        &self,
+        tenant_id: TenantId,
+        limit: i64,
+        offset: i64,
+    ) -> Result<Vec<T>, sqlx::Error>;
     async fn update(&self, tenant_id: TenantId, id: Uuid, entity: &T) -> Result<T, sqlx::Error>;
     async fn delete(&self, tenant_id: TenantId, id: Uuid) -> Result<(), sqlx::Error>;
 }
@@ -80,7 +87,7 @@ impl TenantQuery {
             base_query: base_query.to_string(),
         }
     }
-    
+
     pub fn build(&self) -> String {
         if self.base_query.contains("WHERE") {
             format!("{} AND tenant_id = '{}'", self.base_query, self.tenant_id)

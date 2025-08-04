@@ -1,7 +1,7 @@
 use crate::tenants::types::*;
-use uuid::Uuid;
-use chrono::{DateTime, Utc, Duration};
 use adx_shared::TenantId;
+use chrono::{DateTime, Duration, Utc};
+use uuid::Uuid;
 
 // ==================== Tenant Provisioning Activities ====================
 
@@ -12,7 +12,7 @@ pub async fn validate_tenant_provisioning_activity(
     // Validate plan requirements
     // Check resource availability
     // Validate configuration
-    
+
     Ok(ValidationResult {
         is_valid: true,
         reason: "All provisioning requirements validated".to_string(),
@@ -26,7 +26,7 @@ pub async fn create_tenant_database_schema_activity(
     // Set up tables with tenant-specific prefixes
     // Configure access permissions
     // Initialize default data
-    
+
     Ok(ProvisionedResource {
         resource_type: "database_schema".to_string(),
         resource_id: format!("schema_{}", tenant_id),
@@ -43,13 +43,13 @@ pub async fn provision_tenant_storage_activity(
     // Set up folder structure
     // Configure access policies
     // Set up lifecycle policies
-    
+
     let storage_id = if requirements.storage_bucket {
         format!("bucket-{}", tenant_id)
     } else {
         format!("folder-{}", tenant_id)
     };
-    
+
     Ok(ProvisionedResource {
         resource_type: "storage".to_string(),
         resource_id: storage_id,
@@ -66,7 +66,7 @@ pub async fn setup_tenant_monitoring_activity(
     // Configure alerts and thresholds
     // Create notification channels
     // Set up log aggregation
-    
+
     Ok(ProvisionedResource {
         resource_type: "monitoring".to_string(),
         resource_id: format!("monitor-{}", tenant_id),
@@ -82,7 +82,7 @@ pub async fn configure_tenant_networking_activity(
     // Configure load balancer rules
     // Set up DNS records
     // Configure SSL certificates
-    
+
     Ok(ProvisionedResource {
         resource_type: "networking".to_string(),
         resource_id: format!("network-{}", tenant_id),
@@ -99,7 +99,7 @@ pub async fn configure_tenant_features_activity(
     // Configure feature flags
     // Set up integrations
     // Apply feature-specific settings
-    
+
     Ok(ProvisionedResource {
         resource_type: "features".to_string(),
         resource_id: format!("features-{}", tenant_id),
@@ -116,7 +116,7 @@ pub async fn setup_tenant_billing_activity(
     // Set up subscription
     // Configure usage tracking
     // Set up quotas and limits
-    
+
     Ok(ProvisionedResource {
         resource_type: "billing".to_string(),
         resource_id: format!("billing-{}", tenant_id),
@@ -125,14 +125,12 @@ pub async fn setup_tenant_billing_activity(
     })
 }
 
-pub async fn activate_tenant_activity(
-    tenant_id: &TenantId,
-) -> Result<ProvisionedResource, String> {
+pub async fn activate_tenant_activity(tenant_id: &TenantId) -> Result<ProvisionedResource, String> {
     // Mark tenant as active in database
     // Enable access to services
     // Start background processes
     // Configure health checks
-    
+
     Ok(ProvisionedResource {
         resource_type: "activation".to_string(),
         resource_id: format!("active-{}", tenant_id),
@@ -149,7 +147,7 @@ pub async fn send_tenant_welcome_notifications_activity(
     // Send setup guide
     // Schedule onboarding emails
     // Create support tickets if needed
-    
+
     Ok(NotificationResult {
         success: true,
         messages_sent: 3,
@@ -166,20 +164,18 @@ pub async fn validate_tenant_upgrade_activity(
     // Verify current plan status
     // Check for blockers (overdue payments, etc.)
     // Validate effective date
-    
+
     Ok(ValidationResult {
         is_valid: true,
         reason: "Upgrade path validated".to_string(),
     })
 }
 
-pub async fn create_tenant_backup_activity(
-    tenant_id: &TenantId,
-) -> Result<BackupResult, String> {
+pub async fn create_tenant_backup_activity(tenant_id: &TenantId) -> Result<BackupResult, String> {
     // Create full backup before upgrade
     // Verify backup integrity
     // Store backup metadata
-    
+
     Ok(BackupResult {
         backup_id: Uuid::new_v4(),
         success: true,
@@ -196,7 +192,7 @@ pub async fn migrate_tenant_data_activity(
     // Update indexes and constraints
     // Migrate configuration data
     // Validate data integrity
-    
+
     Ok(MigrationResult {
         success: true,
         records_migrated: 1000,
@@ -212,9 +208,9 @@ pub async fn enable_tenant_feature_activity(
     // Provision feature-specific resources
     // Update tenant configuration
     // Run feature initialization
-    
+
     tracing::info!("Enabling feature '{}' for tenant {}", feature, tenant_id);
-    
+
     Ok(FeatureResult {
         success: true,
         feature_name: feature.to_string(),
@@ -230,9 +226,9 @@ pub async fn disable_tenant_feature_activity(
     // Clean up feature-specific resources
     // Update tenant configuration
     // Archive feature data
-    
+
     tracing::info!("Disabling feature '{}' for tenant {}", feature, tenant_id);
-    
+
     Ok(FeatureResult {
         success: true,
         feature_name: feature.to_string(),
@@ -248,10 +244,14 @@ pub async fn update_tenant_resource_limits_activity(
     // Adjust rate limits
     // Update storage limits
     // Configure monitoring thresholds
-    
+
     Ok(LimitsResult {
         success: true,
-        limits_updated: vec!["storage".to_string(), "api_calls".to_string(), "users".to_string()],
+        limits_updated: vec![
+            "storage".to_string(),
+            "api_calls".to_string(),
+            "users".to_string(),
+        ],
     })
 }
 
@@ -265,7 +265,7 @@ pub async fn update_tenant_billing_plan_activity(
     // Calculate prorated charges
     // Update billing cycle
     // Send billing notifications
-    
+
     Ok(BillingUpdateResult {
         success: true,
         new_plan_active: true,
@@ -281,9 +281,9 @@ pub async fn verify_tenant_upgrade_activity(
     // Check resource access
     // Validate configuration
     // Test critical functionality
-    
+
     tracing::info!("Verifying upgrade for tenant {}", tenant_id);
-    
+
     Ok(VerificationResult {
         success: true,
         checks_passed: 5,
@@ -298,7 +298,7 @@ pub async fn send_tenant_upgrade_notification_activity(
     // Send upgrade confirmation email
     // Update dashboard notifications
     // Send feature guide
-    
+
     Ok(NotificationResult {
         success: true,
         messages_sent: 2,
@@ -315,9 +315,13 @@ pub async fn initialize_tenant_monitoring_activity(
     // Set up monitoring session
     // Initialize metric collectors
     // Configure data retention
-    
-    tracing::info!("Starting monitoring session {} for tenant {}", session_id, tenant_id);
-    
+
+    tracing::info!(
+        "Starting monitoring session {} for tenant {}",
+        session_id,
+        tenant_id
+    );
+
     Ok(InitializationResult {
         success: true,
         session_id: *session_id,
@@ -332,7 +336,7 @@ pub async fn collect_tenant_system_metrics_activity(
     // Collect CPU, memory, disk usage
     // Get network metrics
     // Collect database performance metrics
-    
+
     Ok(vec![
         MetricData {
             metric_name: "cpu_usage_percent".to_string(),
@@ -364,7 +368,7 @@ pub async fn collect_tenant_application_metrics_activity(
     // Collect API response times
     // Get error rates
     // Collect feature usage metrics
-    
+
     Ok(vec![
         MetricData {
             metric_name: "api_response_time_ms".to_string(),
@@ -389,7 +393,7 @@ pub async fn collect_tenant_usage_metrics_activity(
     // Collect user activity metrics
     // Get storage usage
     // Collect feature utilization
-    
+
     Ok(vec![
         MetricData {
             metric_name: "active_users".to_string(),
@@ -415,7 +419,7 @@ pub async fn analyze_tenant_metrics_activity(
     thresholds: &AlertThresholds,
 ) -> Result<Vec<Alert>, String> {
     let mut alerts = Vec::new();
-    
+
     // Check CPU threshold
     if let Some(cpu_threshold) = thresholds.cpu_usage_percent {
         if 25.5 > cpu_threshold {
@@ -429,7 +433,7 @@ pub async fn analyze_tenant_metrics_activity(
             });
         }
     }
-    
+
     // Check memory threshold
     if let Some(memory_threshold) = thresholds.memory_usage_percent {
         if 45.2 > memory_threshold {
@@ -443,7 +447,7 @@ pub async fn analyze_tenant_metrics_activity(
             });
         }
     }
-    
+
     tracing::info!("Generated {} alerts for tenant {}", alerts.len(), tenant_id);
     Ok(alerts)
 }
@@ -456,9 +460,9 @@ pub async fn calculate_tenant_health_score_activity(
     // Calculate overall health score based on metrics
     // Weight different metrics by importance
     // Consider historical trends
-    
+
     tracing::info!("Calculating health score for tenant {}", tenant_id);
-    
+
     Ok(HealthScore {
         score: 85.5, // Example score
         category: "Good".to_string(),
@@ -476,12 +480,13 @@ pub async fn generate_tenant_recommendations_activity(
     _alerts: &[Alert],
 ) -> Result<Vec<Recommendation>, String> {
     tracing::info!("Generating recommendations for tenant {}", tenant_id);
-    
+
     Ok(vec![
         Recommendation {
             category: "Performance".to_string(),
             title: "Consider upgrading to higher tier".to_string(),
-            description: "Your usage patterns suggest you would benefit from additional resources".to_string(),
+            description: "Your usage patterns suggest you would benefit from additional resources"
+                .to_string(),
             priority: RecommendationPriority::Medium,
             estimated_impact: "20% performance improvement".to_string(),
         },
@@ -504,9 +509,13 @@ pub async fn store_tenant_monitoring_results_activity(
     // Store results in time-series database
     // Update tenant health dashboard
     // Archive old data based on retention policy
-    
-    tracing::info!("Storing monitoring results for tenant {} session {}", tenant_id, session_id);
-    
+
+    tracing::info!(
+        "Storing monitoring results for tenant {} session {}",
+        tenant_id,
+        session_id
+    );
+
     Ok(StorageResult {
         success: true,
         records_stored: 10,
@@ -521,9 +530,14 @@ pub async fn send_tenant_alert_activity(
     // Send alert via configured channels
     // Update dashboard notifications
     // Create support tickets for critical alerts
-    
-    tracing::warn!("Sending {} alert for tenant {}: {}", alert.severity_to_string(), tenant_id, alert.message);
-    
+
+    tracing::warn!(
+        "Sending {} alert for tenant {}: {}",
+        alert.severity_to_string(),
+        tenant_id,
+        alert.message
+    );
+
     Ok(NotificationResult {
         success: true,
         messages_sent: 1,
@@ -540,7 +554,7 @@ pub async fn validate_tenant_deletion_activity(
     // Verify no pending transactions
     // Check for outstanding support tickets
     // Validate deletion permissions
-    
+
     Ok(DeletionValidationResult {
         can_delete: true,
         reason: "All deletion requirements met".to_string(),
@@ -555,7 +569,7 @@ pub async fn create_final_tenant_backup_activity(
     // Include all data and configurations
     // Encrypt and secure backup
     // Verify backup integrity
-    
+
     Ok(BackupResult {
         backup_id: Uuid::new_v4(),
         success: true,
@@ -564,13 +578,11 @@ pub async fn create_final_tenant_backup_activity(
     })
 }
 
-pub async fn soft_delete_tenant_activity(
-    tenant_id: &TenantId,
-) -> Result<DeletionResult, String> {
+pub async fn soft_delete_tenant_activity(tenant_id: &TenantId) -> Result<DeletionResult, String> {
     // Mark tenant as deleted in database
     // Disable access to services
     // Preserve data for retention period
-    
+
     Ok(DeletionResult {
         success: true,
         deleted_at: Utc::now(),
@@ -585,7 +597,7 @@ pub async fn finalize_tenant_billing_activity(
     // Process final charges
     // Refund unused credits
     // Generate final invoice
-    
+
     Ok(BillingFinalizationResult {
         success: true,
         final_charges: 0.0,
@@ -600,7 +612,7 @@ pub async fn send_tenant_deletion_notifications_activity(
     // Notify tenant owner
     // Notify billing contacts
     // Send retention period information
-    
+
     Ok(NotificationResult {
         success: true,
         messages_sent: 3,
@@ -615,7 +627,7 @@ pub async fn schedule_tenant_hard_delete_activity(
     // Schedule hard delete job
     // Set up monitoring for schedule
     // Create approval workflow for hard delete
-    
+
     Ok(SchedulingResult {
         scheduled_for: Utc::now() + retention_period,
         job_id: format!("hard-delete-{}", tenant_id),
@@ -642,7 +654,7 @@ pub async fn backup_tenant_database_activity(
     _backup_id: &Uuid,
 ) -> Result<BackupResult, String> {
     tracing::info!("Backing up database for tenant {}", tenant_id);
-    
+
     Ok(BackupResult {
         backup_id: Uuid::new_v4(),
         success: true,
@@ -656,7 +668,7 @@ pub async fn backup_tenant_storage_activity(
     _backup_id: &Uuid,
 ) -> Result<BackupResult, String> {
     tracing::info!("Backing up storage for tenant {}", tenant_id);
-    
+
     Ok(BackupResult {
         backup_id: Uuid::new_v4(),
         success: true,
@@ -670,7 +682,7 @@ pub async fn backup_tenant_configuration_activity(
     _backup_id: &Uuid,
 ) -> Result<BackupResult, String> {
     tracing::info!("Backing up configuration for tenant {}", tenant_id);
-    
+
     Ok(BackupResult {
         backup_id: Uuid::new_v4(),
         success: true,

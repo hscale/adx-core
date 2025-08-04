@@ -1,15 +1,15 @@
+use adx_shared::{init_tracing, ApiResponse, DatabaseManager, ResponseMetadata, TenantId};
 use axum::{
     extract::{Json, Path, State},
     http::StatusCode,
     response::Json as ResponseJson,
-    routing::{get, post, put, delete},
+    routing::{delete, get, post, put},
     Router,
 };
+use chrono::{DateTime, Utc};
+use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
-use adx_shared::{TenantId, ApiResponse, ResponseMetadata, init_tracing, DatabaseManager};
-use serde::{Deserialize, Serialize};
-use chrono::{DateTime, Utc};
 
 mod tenants;
 use tenants::*;
@@ -25,13 +25,11 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Initialize database
     let db = DatabaseManager::new().await?;
-    
+
     // Initialize tenant service
     let tenant_service = Arc::new(TenantService::new(Arc::new(db)).await?);
 
-    let app_state = AppState {
-        tenant_service,
-    };
+    let app_state = AppState { tenant_service };
 
     let app = Router::new()
         .route("/health", get(health_check))
@@ -40,19 +38,28 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/v1/tenants/:tenant_id", get(get_tenant))
         .route("/api/v1/tenants/:tenant_id", put(update_tenant))
         .route("/api/v1/tenants/:tenant_id", delete(delete_tenant))
-        .route("/api/v1/tenants/:tenant_id/status", put(update_tenant_status))
-        .route("/api/v1/tenants/:tenant_id/provision", post(provision_tenant))
+        .route(
+            "/api/v1/tenants/:tenant_id/status",
+            put(update_tenant_status),
+        )
+        .route(
+            "/api/v1/tenants/:tenant_id/provision",
+            post(provision_tenant),
+        )
         .route("/api/v1/tenants/:tenant_id/upgrade", post(upgrade_tenant))
         .route("/api/v1/tenants/:tenant_id/monitor", post(monitor_tenant))
-        .route("/api/v1/tenants/:tenant_id/billing", get(get_tenant_billing))
+        .route(
+            "/api/v1/tenants/:tenant_id/billing",
+            get(get_tenant_billing),
+        )
         .route("/api/v1/tenants/:tenant_id/usage", get(get_tenant_usage))
         .with_state(app_state);
 
     let listener = tokio::net::TcpListener::bind("0.0.0.0:8085").await?;
     tracing::info!("Tenant Service listening on 0.0.0.0:8085");
-    
+
     axum::serve(listener, app).await?;
-    
+
     Ok(())
 }
 
@@ -65,7 +72,11 @@ async fn create_tenant(
     State(app_state): State<AppState>,
     Json(request): Json<TenantCreationRequest>,
 ) -> Result<ResponseJson<ApiResponse<TenantCreationResponse>>, StatusCode> {
-    match app_state.tenant_service.create_tenant_workflow(request).await {
+    match app_state
+        .tenant_service
+        .create_tenant_workflow(request)
+        .await
+    {
         Ok(response) => Ok(ResponseJson(ApiResponse {
             data: response,
             metadata: ResponseMetadata {
@@ -121,7 +132,11 @@ async fn update_tenant(
     Path(tenant_id): Path<TenantId>,
     Json(request): Json<TenantUpdateRequest>,
 ) -> Result<ResponseJson<ApiResponse<TenantDetails>>, StatusCode> {
-    match app_state.tenant_service.update_tenant(tenant_id, request).await {
+    match app_state
+        .tenant_service
+        .update_tenant(tenant_id, request)
+        .await
+    {
         Ok(tenant) => Ok(ResponseJson(ApiResponse {
             data: tenant,
             metadata: ResponseMetadata {
@@ -139,12 +154,17 @@ async fn delete_tenant(
     State(app_state): State<AppState>,
     Path(tenant_id): Path<TenantId>,
 ) -> Result<ResponseJson<ApiResponse<WorkflowStartResponse>>, StatusCode> {
-    match app_state.tenant_service.delete_tenant_workflow(tenant_id).await {
+    match app_state
+        .tenant_service
+        .delete_tenant_workflow(tenant_id)
+        .await
+    {
         Ok(workflow_id) => Ok(ResponseJson(ApiResponse {
             data: WorkflowStartResponse {
                 workflow_id,
                 status: "started".to_string(),
-                message: "Tenant deletion workflow started. All data will be permanently removed.".to_string(),
+                message: "Tenant deletion workflow started. All data will be permanently removed."
+                    .to_string(),
             },
             metadata: ResponseMetadata {
                 correlation_id: Uuid::new_v4(),
@@ -162,7 +182,11 @@ async fn update_tenant_status(
     Path(tenant_id): Path<TenantId>,
     Json(request): Json<TenantStatusUpdateRequest>,
 ) -> Result<ResponseJson<ApiResponse<TenantDetails>>, StatusCode> {
-    match app_state.tenant_service.update_tenant_status(tenant_id, request.status).await {
+    match app_state
+        .tenant_service
+        .update_tenant_status(tenant_id, request.status)
+        .await
+    {
         Ok(tenant) => Ok(ResponseJson(ApiResponse {
             data: tenant,
             metadata: ResponseMetadata {
@@ -181,12 +205,17 @@ async fn provision_tenant(
     Path(tenant_id): Path<TenantId>,
     Json(request): Json<TenantProvisioningInput>,
 ) -> Result<ResponseJson<ApiResponse<WorkflowStartResponse>>, StatusCode> {
-    match app_state.tenant_service.provision_tenant_workflow(tenant_id, request).await {
+    match app_state
+        .tenant_service
+        .provision_tenant_workflow(tenant_id, request)
+        .await
+    {
         Ok(workflow_id) => Ok(ResponseJson(ApiResponse {
             data: WorkflowStartResponse {
                 workflow_id,
                 status: "started".to_string(),
-                message: "Tenant provisioning workflow started. Resources will be allocated.".to_string(),
+                message: "Tenant provisioning workflow started. Resources will be allocated."
+                    .to_string(),
             },
             metadata: ResponseMetadata {
                 correlation_id: Uuid::new_v4(),
@@ -204,12 +233,17 @@ async fn upgrade_tenant(
     Path(tenant_id): Path<TenantId>,
     Json(request): Json<TenantUpgradeInput>,
 ) -> Result<ResponseJson<ApiResponse<WorkflowStartResponse>>, StatusCode> {
-    match app_state.tenant_service.upgrade_tenant_workflow(tenant_id, request).await {
+    match app_state
+        .tenant_service
+        .upgrade_tenant_workflow(tenant_id, request)
+        .await
+    {
         Ok(workflow_id) => Ok(ResponseJson(ApiResponse {
             data: WorkflowStartResponse {
                 workflow_id,
                 status: "started".to_string(),
-                message: "Tenant upgrade workflow started. Plan changes will be applied.".to_string(),
+                message: "Tenant upgrade workflow started. Plan changes will be applied."
+                    .to_string(),
             },
             metadata: ResponseMetadata {
                 correlation_id: Uuid::new_v4(),
@@ -227,12 +261,17 @@ async fn monitor_tenant(
     Path(tenant_id): Path<TenantId>,
     Json(request): Json<TenantMonitoringInput>,
 ) -> Result<ResponseJson<ApiResponse<WorkflowStartResponse>>, StatusCode> {
-    match app_state.tenant_service.monitor_tenant_workflow(tenant_id, request).await {
+    match app_state
+        .tenant_service
+        .monitor_tenant_workflow(tenant_id, request)
+        .await
+    {
         Ok(workflow_id) => Ok(ResponseJson(ApiResponse {
             data: WorkflowStartResponse {
                 workflow_id,
                 status: "started".to_string(),
-                message: "Tenant monitoring workflow started. Health checks will be performed.".to_string(),
+                message: "Tenant monitoring workflow started. Health checks will be performed."
+                    .to_string(),
             },
             metadata: ResponseMetadata {
                 correlation_id: Uuid::new_v4(),

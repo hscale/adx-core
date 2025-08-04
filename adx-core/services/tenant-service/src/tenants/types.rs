@@ -1,7 +1,7 @@
+use adx_shared::TenantId;
+use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use chrono::{DateTime, Utc};
-use adx_shared::TenantId;
 
 // ==================== Core Tenant Types ====================
 

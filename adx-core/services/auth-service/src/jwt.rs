@@ -1,18 +1,18 @@
-use jsonwebtoken::{encode, decode, Header, Validation, EncodingKey, DecodingKey};
+use adx_shared::{TenantId, UserId};
+use chrono::{Duration, Utc};
+use jsonwebtoken::{decode, encode, DecodingKey, EncodingKey, Header, Validation};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
-use chrono::{Utc, Duration};
-use adx_shared::{TenantId, UserId};
 
 #[derive(Debug, Serialize, Deserialize)]
 pub struct Claims {
-    pub sub: UserId,           // User ID
-    pub tenant_id: TenantId,   // Tenant ID
-    pub roles: Vec<String>,    // User roles
+    pub sub: UserId,              // User ID
+    pub tenant_id: TenantId,      // Tenant ID
+    pub roles: Vec<String>,       // User roles
     pub permissions: Vec<String>, // User permissions
-    pub exp: i64,             // Expiration
-    pub iat: i64,             // Issued at
-    pub jti: Uuid,            // JWT ID for revocation
+    pub exp: i64,                 // Expiration
+    pub iat: i64,                 // Issued at
+    pub jti: Uuid,                // JWT ID for revocation
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -34,14 +34,14 @@ impl JwtService {
         let encoding_key = EncodingKey::from_secret(secret.as_ref());
         let decoding_key = DecodingKey::from_secret(secret.as_ref());
         let validation = Validation::default();
-        
+
         Self {
             encoding_key,
             decoding_key,
             validation,
         }
     }
-    
+
     pub fn generate_access_token(
         &self,
         user_id: UserId,
@@ -58,11 +58,10 @@ impl JwtService {
             iat: now.timestamp(),
             jti: Uuid::new_v4(),
         };
-        
-        encode(&Header::default(), &claims, &self.encoding_key)
-            .map_err(JwtError::from)
+
+        encode(&Header::default(), &claims, &self.encoding_key).map_err(JwtError::from)
     }
-    
+
     pub fn generate_refresh_token(
         &self,
         user_id: UserId,
@@ -78,11 +77,10 @@ impl JwtService {
             iat: now.timestamp(),
             jti: Uuid::new_v4(),
         };
-        
-        encode(&Header::default(), &claims, &self.encoding_key)
-            .map_err(JwtError::from)
+
+        encode(&Header::default(), &claims, &self.encoding_key).map_err(JwtError::from)
     }
-    
+
     pub fn validate_token(&self, token: &str) -> Result<Claims, JwtError> {
         decode::<Claims>(token, &self.decoding_key, &self.validation)
             .map(|data| data.claims)
