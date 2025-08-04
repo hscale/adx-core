@@ -13,6 +13,7 @@ pub struct DatabaseConfig {
     pub acquire_timeout: u64,
 }
 
+#[derive(Debug)]
 pub struct DatabaseManager {
     primary_pool: Arc<sqlx::PgPool>,
     replica_pools: Vec<Arc<sqlx::PgPool>>,
@@ -58,6 +59,13 @@ impl DatabaseManager {
         } else {
             &self.replica_pools[0]
         }
+    }
+
+    pub async fn health_check(&self) -> Result<(), sqlx::Error> {
+        sqlx::query("SELECT 1")
+            .execute(&*self.primary_pool)
+            .await?;
+        Ok(())
     }
 }
 

@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 /// High-performance RBAC service for fast permission checks
 /// Complex operations delegate to Temporal workflows
+#[derive(Debug)]
 pub struct RbacService {
     // Database connection for direct queries
     db: Arc<DatabaseManager>,

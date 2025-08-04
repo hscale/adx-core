@@ -26,3 +26,20 @@ jsonwebtoken = "9.0"
 bcrypt = "0.15"
 redis = "0.24"
 prometheus = "0.14"
+
+# Integration test dependencies
+reqwest = { version = "0.11", features = ["json"] }
+
+# Workspace-level packages for testing
+[package]
+name = "adx-core"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+adx-shared = { path = "services/shared" }
+tokio = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+uuid = { workspace = true }
+reqwest = { workspace = true }

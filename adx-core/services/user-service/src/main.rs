@@ -56,7 +56,11 @@ async fn list_users(_state: State<AppState>) -> Result<Json<ApiResponse<Vec<User
 
     let response = ApiResponse {
         data: mock_users,
-        metadata: ResponseMetadata::success(),
+        metadata: ResponseMetadata {
+            correlation_id: uuid::Uuid::new_v4(),
+            timestamp: chrono::Utc::now(),
+            version: "1.0.0".to_string(),
+        },
     };
 
     Ok(Json(response))

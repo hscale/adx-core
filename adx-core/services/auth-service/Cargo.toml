@@ -19,3 +19,4 @@ bcrypt = { workspace = true }
 thiserror = { workspace = true }
 tower = "0.4"
 tower-http = "0.5"
+argon2 = "0.5.3"
