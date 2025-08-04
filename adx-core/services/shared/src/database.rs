@@ -49,14 +49,14 @@ impl DatabaseManager {
     }
 
     pub fn primary(&self) -> &PgPool {
-        &*self.primary_pool
+        &self.primary_pool
     }
 
     pub fn replica(&self) -> &PgPool {
         if self.replica_pools.is_empty() {
-            &*self.primary_pool
+            &self.primary_pool
         } else {
-            &*self.replica_pools[0]
+            &self.replica_pools[0]
         }
     }
 }
