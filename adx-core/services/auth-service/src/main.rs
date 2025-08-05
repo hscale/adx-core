@@ -1,5 +1,5 @@
 //! # ADX CORE Authentication Service
-//! 
+//!
 //! Enterprise-grade authentication service with Temporal-First architecture.
 //! Handles JWT tokens, RBAC permissions, and security workflows.
 
@@ -44,7 +44,7 @@ impl AppState {
         let db = Arc::new(
             DatabaseManager::new()
                 .await
-                .expect("Failed to initialize database connection")
+                .expect("Failed to initialize database connection"),
         );
 
         // Initialize services with proper dependencies
@@ -64,10 +64,10 @@ impl AppState {
     pub async fn health_check(&self) -> Result<(), Box<dyn std::error::Error>> {
         // Check database connectivity
         self.db.health_check().await?;
-        
+
         // Check Temporal connectivity
         // TODO: Add Temporal health check
-        
+
         info!("All services healthy");
         Ok(())
     }
@@ -77,7 +77,7 @@ impl AppState {
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Initialize structured logging
     init_tracing();
-    
+
     info!("🚀 Starting ADX CORE Authentication Service");
 
     // Initialize application state
@@ -91,39 +91,38 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         // Health and monitoring endpoints
         .route("/health", get(health_check))
         .route("/metrics", get(get_metrics))
-        
         // Authentication endpoints (simple operations)
         .route("/api/v1/auth/login", post(login))
         .route("/api/v1/auth/validate", post(validate_token))
         .route("/api/v1/auth/refresh", post(refresh_token))
-        
         // RBAC endpoints (mix of simple and complex operations)
         .route("/api/v1/auth/permissions/check", post(check_permission))
         .route("/api/v1/auth/users/:user_id/roles", get(get_user_roles))
         .route("/api/v1/auth/roles/:role_id/assign", post(assign_role))
         .route("/api/v1/auth/audit/permissions", post(audit_permissions))
         .route("/api/v1/auth/review/access", post(start_access_review))
-        .route("/api/v1/auth/incident/security", post(handle_security_incident))
-        
+        .route(
+            "/api/v1/auth/incident/security",
+            post(handle_security_incident),
+        )
         // Workflow status endpoints
-        .route("/api/v1/auth/workflows/:workflow_id/status", get(get_workflow_status))
-        
+        .route(
+            "/api/v1/auth/workflows/:workflow_id/status",
+            get(get_workflow_status),
+        )
         .with_state(app_state)
         .layer(
             ServiceBuilder::new()
                 .layer(TraceLayer::new_for_http())
                 .layer(CorsLayer::permissive())
                 .layer(middleware::from_fn(request_id_middleware))
-                .layer(middleware::from_fn(tenant_context_middleware))
+                .layer(middleware::from_fn(tenant_context_middleware)),
         );
 
     // Start server
     let listener = tokio::net::TcpListener::bind("0.0.0.0:8081").await?;
-    info!(
-        "🔐 Auth Service listening on {}",
-        listener.local_addr()?
-    );
-    
+    info!("🔐 Auth Service listening on {}", listener.local_addr()?);
+
     axum::serve(listener, app).await?;
     Ok(())
 }
@@ -139,11 +138,10 @@ async fn request_id_middleware(
 ) -> axum::response::Response {
     let request_id = Uuid::new_v4();
     let mut request = request;
-    request.headers_mut().insert(
-        "x-request-id",
-        request_id.to_string().parse().unwrap(),
-    );
-    
+    request
+        .headers_mut()
+        .insert("x-request-id", request_id.to_string().parse().unwrap());
+
     let response = next.run(request).await;
     response
 }
@@ -163,15 +161,26 @@ async fn tenant_context_middleware(
 // ============================================================================
 
 #[instrument]
-async fn health_check(State(app_state): State<AppState>) -> Result<Json<ApiResponse<HealthStatus>>, StatusCode> {
+async fn health_check(
+    State(app_state): State<AppState>,
+) -> Result<Json<ApiResponse<HealthStatus>>, StatusCode> {
     match app_state.health_check().await {
         Ok(_) => Ok(Json(ApiResponse {
             data: HealthStatus {
                 status: "healthy".to_string(),
                 services: vec![
-                    ServiceHealth { name: "database".to_string(), healthy: true },
-                    ServiceHealth { name: "temporal".to_string(), healthy: true },
-                    ServiceHealth { name: "auth".to_string(), healthy: true },
+                    ServiceHealth {
+                        name: "database".to_string(),
+                        healthy: true,
+                    },
+                    ServiceHealth {
+                        name: "temporal".to_string(),
+                        healthy: true,
+                    },
+                    ServiceHealth {
+                        name: "auth".to_string(),
+                        healthy: true,
+                    },
                 ],
                 timestamp: chrono::Utc::now(),
             },
@@ -185,7 +194,9 @@ async fn health_check(State(app_state): State<AppState>) -> Result<Json<ApiRespo
     }
 }
 
-async fn get_metrics(State(_app_state): State<AppState>) -> Result<Json<ApiResponse<MetricsData>>, StatusCode> {
+async fn get_metrics(
+    State(_app_state): State<AppState>,
+) -> Result<Json<ApiResponse<MetricsData>>, StatusCode> {
     // TODO: Collect actual metrics from services
     Ok(Json(ApiResponse {
         data: MetricsData {
@@ -218,7 +229,8 @@ async fn login(
     );
 
     // Authenticate user (simple operation - no workflow needed)
-    let user_id = match app_state.auth_service
+    let user_id = match app_state
+        .auth_service
         .authenticate_user(&request.email, &request.password, request.tenant_id)
         .await
     {
@@ -227,7 +239,8 @@ async fn login(
     };
 
     // Get user roles for JWT
-    let roles = match app_state.rbac_service
+    let roles = match app_state
+        .rbac_service
         .get_user_roles(user_id, request.tenant_id)
         .await
     {
@@ -279,7 +292,7 @@ async fn validate_token(
                 roles: claims.roles,
                 expires_at: Some(
                     chrono::DateTime::from_timestamp(claims.exp as i64, 0)
-                        .unwrap_or_else(chrono::Utc::now)
+                        .unwrap_or_else(chrono::Utc::now),
                 ),
             };
 

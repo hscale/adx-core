@@ -1,5 +1,5 @@
-use crate::tenants::activities::*;
-use crate::tenants::types::*;
+use crate::activities::*;
+use crate::types::*;
 use adx_shared::TenantId;
 use chrono::{DateTime, Duration, Utc};
 use uuid::Uuid;

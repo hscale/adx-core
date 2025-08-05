@@ -4,7 +4,7 @@ use axum::{
     http::StatusCode,
     middleware::{self, Next},
     response::Response,
-    routing::get,
+    routing::{any, get},
     Router,
 };
 use std::sync::Arc;
@@ -27,7 +27,7 @@ async fn main() {
 
     let app = Router::new()
         .route("/health", get(health_check))
-        .route("/api/v1/*path", get(proxy_request))
+        .route("/api/v1/*path", any(proxy_request))
         .layer(
             ServiceBuilder::new()
                 .layer(TraceLayer::new_for_http())
@@ -57,7 +57,10 @@ async fn auth_middleware(
     mut request: Request,
     next: Next,
 ) -> Result<Response, StatusCode> {
-    if request.uri().path() == "/health" {
+    let path = request.uri().path();
+
+    // Skip auth for health check and auth endpoints
+    if path == "/health" || path.starts_with("/api/v1/auth/") {
         return Ok(next.run(request).await);
     }
 

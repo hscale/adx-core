@@ -1,9 +1,12 @@
 //! # Authentication Service Implementation
-//! 
+//!
 //! Handles user authentication with proper security patterns and tenant isolation.
 
 use adx_shared::types::{TenantId, UserId};
-use argon2::{Argon2, PasswordHash, PasswordHasher, PasswordVerifier, password_hash::{SaltString, rand_core::OsRng}};
+use argon2::{
+    password_hash::{rand_core::OsRng, SaltString},
+    Argon2, PasswordHash, PasswordHasher, PasswordVerifier,
+};
 use thiserror::Error;
 use tracing::{error, info, instrument};
 use uuid::Uuid;
@@ -13,22 +16,22 @@ use uuid::Uuid;
 pub enum AuthError {
     #[error("Invalid credentials provided")]
     InvalidCredentials,
-    
+
     #[error("Account locked due to too many failed attempts")]
     AccountLocked,
-    
+
     #[error("User not found: {user_id}")]
     UserNotFound { user_id: String },
-    
+
     #[error("Tenant access denied: {tenant_id}")]
     TenantAccessDenied { tenant_id: TenantId },
-    
+
     #[error("Password hashing error: {0}")]
     PasswordHash(String),
-    
+
     #[error("Database error: {0}")]
     Database(String),
-    
+
     #[error("Internal server error")]
     Internal,
 }
@@ -66,7 +69,7 @@ impl AuthService {
     #[instrument(skip(self, password))]
     pub fn hash_password(&self, password: &str) -> Result<String, AuthError> {
         let salt = SaltString::generate(&mut OsRng);
-        
+
         self.password_hasher
             .hash_password(password.as_bytes(), &salt)
             .map(|hash| hash.to_string())
@@ -79,10 +82,11 @@ impl AuthService {
     /// Verify password against hash
     #[instrument(skip(self, password, hash))]
     pub fn verify_password(&self, password: &str, hash: &str) -> Result<bool, AuthError> {
-        let parsed_hash = PasswordHash::new(hash)
-            .map_err(|e| AuthError::PasswordHash(e.to_string()))?;
+        let parsed_hash =
+            PasswordHash::new(hash).map_err(|e| AuthError::PasswordHash(e.to_string()))?;
 
-        Ok(self.password_hasher
+        Ok(self
+            .password_hasher
             .verify_password(password.as_bytes(), &parsed_hash)
             .is_ok())
     }
@@ -108,7 +112,7 @@ impl AuthService {
         // 3. Verify password hash
         // 4. Update last login timestamp
         // 5. Reset failed login attempts on success
-        
+
         // Mock authentication logic - REPLACE WITH REAL IMPLEMENTATION
         if email == "admin@example.com" && password == "password" {
             let user_id = Uuid::new_v4();
@@ -138,7 +142,7 @@ impl AuthService {
         // 1. User exists and is active
         // 2. User has access to the specified tenant
         // 3. Tenant is active and not suspended
-        
+
         // Mock implementation
         Ok(true)
     }
@@ -157,7 +161,7 @@ impl AuthService {
 
         // TODO: Replace with actual database query
         // This should return user information scoped to the tenant
-        
+
         // Mock implementation
         Ok(UserInfo {
             user_id,
@@ -185,7 +189,7 @@ impl AuthService {
         // 1. Set account status to locked
         // 2. Record the reason and timestamp
         // 3. Trigger security alert workflow
-        
+
         Ok(())
     }
 
@@ -199,7 +203,7 @@ impl AuthService {
         // 1. Set account status to active
         // 2. Reset failed login attempts
         // 3. Record unlock event
-        
+
         Ok(())
     }
 }

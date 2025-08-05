@@ -62,9 +62,7 @@ impl DatabaseManager {
     }
 
     pub async fn health_check(&self) -> Result<(), sqlx::Error> {
-        sqlx::query("SELECT 1")
-            .execute(&*self.primary_pool)
-            .await?;
+        sqlx::query("SELECT 1").execute(&*self.primary_pool).await?;
         Ok(())
     }
 }

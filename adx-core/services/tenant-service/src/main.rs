@@ -11,8 +11,15 @@ use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 use uuid::Uuid;
 
-mod tenants;
-use tenants::*;
+mod activities;
+mod service;
+mod types;
+mod workflows;
+
+use activities::*;
+use service::*;
+use types::*;
+use workflows::*;
 
 #[derive(Clone)]
 pub struct AppState {

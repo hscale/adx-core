@@ -1,5 +1,5 @@
-use crate::tenants::types::*;
-use crate::tenants::workflows::*;
+use crate::types::*;
+use crate::workflows::*;
 use adx_shared::{DatabaseManager, TenantId};
 use chrono::{DateTime, Utc};
 use redis::Client as RedisClient;

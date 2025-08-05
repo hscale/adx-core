@@ -1,5 +1,5 @@
 //! # ADX CORE Shared Library
-//! 
+//!
 //! Common types, traits, and utilities for all ADX CORE services.
 //! Implements enterprise patterns and Temporal-First architecture.
 
@@ -13,7 +13,10 @@ pub mod types;
 pub use database::DatabaseManager;
 pub use events::{Event, EventBus, EventSubscription, InMemoryEventBus};
 pub use observability::init_tracing;
-pub use temporal::{WorkflowContext, StandardWorkflowInput, StandardWorkflowOutput, WorkflowStatus, ValidationResult};
+pub use temporal::{
+    StandardWorkflowInput, StandardWorkflowOutput, ValidationResult, WorkflowContext,
+    WorkflowStatus,
+};
 pub use types::*;
 
 use async_trait::async_trait;
@@ -28,16 +31,16 @@ use uuid::Uuid;
 #[async_trait]
 pub trait BaseService: Send + Sync {
     type Error: std::error::Error + Send + Sync + 'static;
-    
+
     /// Service name for identification
     fn service_name() -> &'static str;
-    
+
     /// Health check for the service
     async fn health_check(&self) -> Result<ServiceHealthStatus, Self::Error>;
-    
+
     /// Get service metrics for monitoring
     async fn get_metrics(&self) -> Result<ServiceMetrics, Self::Error>;
-    
+
     /// Graceful shutdown
     async fn shutdown(&self) -> Result<(), Self::Error>;
 }
@@ -46,21 +49,13 @@ pub trait BaseService: Send + Sync {
 #[async_trait]
 pub trait Repository<T, ID>: Send + Sync {
     type Error: std::error::Error + Send + Sync + 'static;
-    
+
     /// Create entity with tenant isolation
-    async fn create(
-        &self,
-        tenant_id: TenantId,
-        entity: T,
-    ) -> Result<T, Self::Error>;
-    
+    async fn create(&self, tenant_id: TenantId, entity: T) -> Result<T, Self::Error>;
+
     /// Get entity by ID with tenant isolation
-    async fn get_by_id(
-        &self,
-        tenant_id: TenantId,
-        id: ID,
-    ) -> Result<Option<T>, Self::Error>;
-    
+    async fn get_by_id(&self, tenant_id: TenantId, id: ID) -> Result<Option<T>, Self::Error>;
+
     /// List entities with pagination and tenant isolation
     async fn list(
         &self,
@@ -68,22 +63,13 @@ pub trait Repository<T, ID>: Send + Sync {
         filters: RepositoryFilters,
         pagination: Pagination,
     ) -> Result<PaginatedResult<T>, Self::Error>;
-    
+
     /// Update entity with tenant isolation
-    async fn update(
-        &self,
-        tenant_id: TenantId,
-        id: ID,
-        entity: T,
-    ) -> Result<T, Self::Error>;
-    
+    async fn update(&self, tenant_id: TenantId, id: ID, entity: T) -> Result<T, Self::Error>;
+
     /// Delete entity with tenant isolation
-    async fn delete(
-        &self,
-        tenant_id: TenantId,
-        id: ID,
-    ) -> Result<(), Self::Error>;
-    
+    async fn delete(&self, tenant_id: TenantId, id: ID) -> Result<(), Self::Error>;
+
     /// Health check for repository
     async fn health_check(&self) -> Result<(), Self::Error>;
 }
@@ -191,31 +177,31 @@ pub struct ServiceMetrics {
 pub enum CommonError {
     #[error("Database error: {0}")]
     Database(String),
-    
+
     #[error("Validation error: {field} - {message}")]
     Validation { field: String, message: String },
-    
+
     #[error("Permission denied: {action} on {resource}")]
     PermissionDenied { action: String, resource: String },
-    
+
     #[error("Resource not found: {resource_type} with id {id}")]
     NotFound { resource_type: String, id: String },
-    
+
     #[error("Tenant access denied: {tenant_id}")]
     TenantAccessDenied { tenant_id: TenantId },
-    
+
     #[error("Rate limit exceeded for {resource}")]
     RateLimitExceeded { resource: String },
-    
+
     #[error("External service error: {service} - {message}")]
     ExternalService { service: String, message: String },
-    
+
     #[error("Temporal workflow error: {0}")]
     Workflow(String),
-    
+
     #[error("Configuration error: {0}")]
     Configuration(String),
-    
+
     #[error("Internal server error")]
     Internal,
 }
@@ -260,8 +246,9 @@ impl ServiceConfig {
     /// Load configuration from environment
     pub fn from_env() -> Result<Self, CommonError> {
         Ok(Self {
-            database_url: std::env::var("DATABASE_URL")
-                .unwrap_or_else(|_| "postgresql://adx_user:dev_password@localhost:5432/adx_core".to_string()),
+            database_url: std::env::var("DATABASE_URL").unwrap_or_else(|_| {
+                "postgresql://adx_user:dev_password@localhost:5432/adx_core".to_string()
+            }),
             temporal_server_url: std::env::var("TEMPORAL_SERVER_URL")
                 .unwrap_or_else(|_| "temporal://localhost:7233".to_string()),
             redis_url: std::env::var("REDIS_URL")
@@ -275,9 +262,10 @@ impl ServiceConfig {
             connection_timeout_seconds: std::env::var("CONNECTION_TIMEOUT_SECONDS")
                 .unwrap_or_else(|_| "30".to_string())
                 .parse()
-                .map_err(|_| CommonError::Configuration("Invalid CONNECTION_TIMEOUT_SECONDS".to_string()))?,
-            log_level: std::env::var("LOG_LEVEL")
-                .unwrap_or_else(|_| "info".to_string()),
+                .map_err(|_| {
+                    CommonError::Configuration("Invalid CONNECTION_TIMEOUT_SECONDS".to_string())
+                })?,
+            log_level: std::env::var("LOG_LEVEL").unwrap_or_else(|_| "info".to_string()),
             metrics_enabled: std::env::var("METRICS_ENABLED")
                 .unwrap_or_else(|_| "true".to_string())
                 .parse()
