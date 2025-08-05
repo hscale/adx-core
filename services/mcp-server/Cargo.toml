@@ -1,0 +1,165 @@
+[package]
+name = "mcp-server"
+version = "0.1.0"
+edition = "2021"
+authors = ["ADX Core Team <dev@adx-core.com>"]
+description = "Model Context Protocol Server for ADX CORE"
+license = "Proprietary"
+repository = "https://github.com/adx-core/adx-core-ai"
+
+[dependencies]
+# Async runtime
+tokio = { version = "1.35", features = ["full"] }
+tokio-stream = "0.1"
+tokio-util = { version = "0.7", features = ["full"] }
+
+# Web framework
+axum = { version = "0.7", features = ["ws", "macros", "multipart"] }
+tower = { version = "0.4", features = ["full"] }
+tower-http = { version = "0.5", features = ["full"] }
+hyper = { version = "1.0", features = ["full"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_yaml = "0.9"
+
+# Database
+sqlx = { version = "0.7", features = [
+    "runtime-tokio-rustls",
+    "postgres",
+    "uuid",
+    "chrono",
+    "json",
+] }
+redis = { version = "0.24", features = ["tokio-comp", "connection-manager"] }
+
+# Temporal workflow
+temporal-sdk = "0.1"
+temporal-sdk-core = "0.1"
+
+# HTTP client
+reqwest = { version = "0.11", features = ["json", "stream", "rustls-tls"] }
+
+# UUID and time
+uuid = { version = "1.6", features = ["v4", "serde"] }
+chrono = { version = "0.4", features = ["serde"] }
+
+# JSON Schema validation
+jsonschema = "0.17"
+schemars = "0.8"
+
+# Crypto and security
+ring = "0.17"
+rustls = "0.22"
+rustls-pemfile = "2.0"
+jsonwebtoken = "9.2"
+bcrypt = "0.15"
+
+# Async utilities
+futures = "0.3"
+futures-util = "0.3"
+async-trait = "0.1"
+
+# Caching
+moka = { version = "0.12", features = ["future"] }
+
+# Logging and tracing
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tracing-opentelemetry = "0.22"
+opentelemetry = { version = "0.21", features = ["rt-tokio"] }
+opentelemetry-jaeger = { version = "0.20", features = ["rt-tokio"] }
+
+# Metrics
+prometheus = "0.13"
+metrics = "0.22"
+metrics-prometheus = "0.6"
+
+# Error handling
+anyhow = "1.0"
+thiserror = "1.0"
+
+# Configuration
+config = "0.14"
+envy = "0.4"
+
+# Compression
+flate2 = "1.0"
+lz4_flex = "0.11"
+
+# Concurrency
+dashmap = "5.5"
+parking_lot = "0.12"
+arc-swap = "1.6"
+
+# Circuit breaker
+circuit-breaker = "0.1"
+
+# Rate limiting
+governor = "0.6"
+
+# WebSocket
+tungstenite = "0.21"
+tokio-tungstenite = "0.21"
+
+# URL parsing
+url = "2.5"
+
+# Shared types from other services
+shared = { path = "../shared" }
+
+[dev-dependencies]
+# Testing
+tokio-test = "0.4"
+criterion = { version = "0.5", features = ["html_reports"] }
+mockall = "0.12"
+wiremock = "0.5"
+tempfile = "3.8"
+test-log = "0.2"
+
+# Test utilities
+serial_test = "3.0"
+rstest = "0.18"
+
+[build-dependencies]
+# Protocol buffer compilation (if needed for MCP extensions)
+tonic-build = "0.10"
+
+[[bin]]
+name = "mcp-server"
+path = "src/main.rs"
+
+[[bench]]
+name = "protocol"
+harness = false
+
+[[bench]]
+name = "tools"
+harness = false
+
+[[bench]]
+name = "resources"
+harness = false
+
+[features]
+default = ["builtin-tools", "external-services"]
+builtin-tools = []
+external-services = []
+advanced-caching = []
+resource-subscriptions = []
+prometheus-metrics = []
+jaeger-tracing = []
+
+# Performance optimizations
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "abort"
+
+[profile.dev]
+opt-level = 0
+debug = true
+
+[profile.test]
+opt-level = 1
