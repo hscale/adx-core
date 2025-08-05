@@ -1,0 +1,16 @@
+{
+  "name": "@adx-core/shared-types",
+  "version": "1.0.0",
+  "description": "ADX CORE Shared shared-types Package",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "vitest"
+  },
+  "devDependencies": {
+    "typescript": "^5.2.2",
+    "vitest": "^1.0.0"
+  }
+}

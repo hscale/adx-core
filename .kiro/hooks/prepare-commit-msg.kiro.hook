@@ -1,0 +1,551 @@
+#!/bin/bash
+# .kiro/hooks/prepare-commit-msg.kiro.hook
+# Prepare commit message hook that assists with conventional commit formatting
+# This hook runs after the commit message is prepared but before the editor opens
+
+set -euo pipefail
+
+# Hook metadata
+HOOK_NAME="prepare-commit-msg"
+HOOK_VERSION="1.0.0"
+HOOK_DESCRIPTION="Assists with conventional commit formatting and message preparation"
+
+# Configuration
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+COMMIT_MSG_FILE="$1"
+COMMIT_SOURCE="${2:-}"
+COMMIT_SHA="${3:-}"
+ENABLE_AUTO_SCOPE="${ENABLE_AUTO_SCOPE:-true}"
+ENABLE_TEMPLATES="${ENABLE_TEMPLATES:-true}"
+VERBOSE="${VERBOSE:-false}"
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+PURPLE='\033[0;35m'
+CYAN='\033[0;36m'
+NC='\033[0m' # No Color
+
+# Logging functions
+log_info() {
+    echo -e "${BLUE}ℹ️  [${HOOK_NAME}] $1${NC}" >&2
+}
+
+log_success() {
+    echo -e "${GREEN}✅ [${HOOK_NAME}] $1${NC}" >&2
+}
+
+log_warning() {
+    echo -e "${YELLOW}⚠️  [${HOOK_NAME}] $1${NC}" >&2
+}
+
+log_error() {
+    echo -e "${RED}❌ [${HOOK_NAME}] $1${NC}" >&2
+}
+
+log_debug() {
+    if [[ "$VERBOSE" == "true" ]]; then
+        echo -e "${PURPLE}🔍 [${HOOK_NAME}] $1${NC}" >&2
+    fi
+}
+
+# Function to detect scope based on changed files
+detect_scope_from_files() {
+    local changed_files=$(git diff --cached --name-only --diff-filter=ACM)
+    local detected_scope=""
+
+    log_debug "Analyzing changed files for scope detection..."
+    log_debug "Changed files: $(echo "$changed_files" | tr '\n' ' ')"
+
+    # Backend service detection
+    if echo "$changed_files" | grep -q "adx-core/services/auth-service"; then
+        detected_scope="auth"
+    elif echo "$changed_files" | grep -q "adx-core/services/user-service"; then
+        detected_scope="user"
+    elif echo "$changed_files" | grep -q "adx-core/services/tenant-service"; then
+        detected_scope="tenant"
+    elif echo "$changed_files" | grep -q "adx-core/services/file-service"; then
+        detected_scope="file"
+    elif echo "$changed_files" | grep -q "adx-core/services/workflow-service"; then
+        detected_scope="workflow"
+    elif echo "$changed_files" | grep -q "adx-core/services/api-gateway"; then
+        detected_scope="gateway"
+    elif echo "$changed_files" | grep -q "adx-core/services/shared"; then
+        detected_scope="shared"
+
+    # Frontend micro-frontend detection
+    elif echo "$changed_files" | grep -q "micro-frontends/shell"; then
+        detected_scope="shell"
+    elif echo "$changed_files" | grep -q "micro-frontends/auth-micro-app"; then
+        detected_scope="auth-ui"
+    elif echo "$changed_files" | grep -q "micro-frontends/tenant-micro-app"; then
+        detected_scope="tenant-ui"
+    elif echo "$changed_files" | grep -q "micro-frontends/file-micro-app"; then
+        detected_scope="file-ui"
+    elif echo "$changed_files" | grep -q "micro-frontends/user-micro-app"; then
+        detected_scope="user-ui"
+    elif echo "$changed_files" | grep -q "micro-frontends/workflow-micro-app"; then
+        detected_scope="workflow-ui"
+    elif echo "$changed_files" | grep -q "micro-frontends/dashboard-micro-app"; then
+        detected_scope="dashboard-ui"
+
+    # BFF service detection
+    elif echo "$changed_files" | grep -q "bff-services/auth-bff"; then
+        detected_scope="auth-bff"
+    elif echo "$changed_files" | grep -q "bff-services/tenant-bff"; then
+        detected_scope="tenant-bff"
+    elif echo "$changed_files" | grep -q "bff-services/file-bff"; then
+        detected_scope="file-bff"
+    elif echo "$changed_files" | grep -q "bff-services/user-bff"; then
+        detected_scope="user-bff"
+    elif echo "$changed_files" | grep -q "bff-services/workflow-bff"; then
+        detected_scope="workflow-bff"
+
+    # Infrastructure and tooling detection
+    elif echo "$changed_files" | grep -q "\.github/workflows\|\.github/actions"; then
+        detected_scope="ci"
+    elif echo "$changed_files" | grep -q "docker\|Dockerfile\|docker-compose"; then
+        detected_scope="docker"
+    elif echo "$changed_files" | grep -q "package\.json\|Cargo\.toml\|package-lock\.json\|Cargo\.lock"; then
+        detected_scope="deps"
+    elif echo "$changed_files" | grep -q "scripts/"; then
+        detected_scope="scripts"
+    elif echo "$changed_files" | grep -q "\.kiro/\|\.vscode/\|\.editorconfig"; then
+        detected_scope="config"
+
+    # Documentation detection
+    elif echo "$changed_files" | grep -q "\.md$\|\.rst$\|docs/"; then
+        detected_scope="docs"
+
+    # Test files detection
+    elif echo "$changed_files" | grep -q "test\|spec"; then
+        detected_scope="test"
+    fi
+
+    echo "$detected_scope"
+}
+
+# Function to detect commit type based on changed files and patterns
+detect_commit_type() {
+    local changed_files=$(git diff --cached --name-only --diff-filter=ACM)
+    local detected_type=""
+
+    # Check for specific patterns in file changes
+    if echo "$changed_files" | grep -q "test\|spec"; then
+        detected_type="test"
+    elif echo "$changed_files" | grep -q "\.md$\|\.rst$\|docs/"; then
+        detected_type="docs"
+    elif echo "$changed_files" | grep -q "package\.json\|Cargo\.toml\|\.github/workflows"; then
+        detected_type="chore"
+    elif echo "$changed_files" | grep -q "\.css$\|\.scss$\|\.less$\|tailwind"; then
+        detected_type="style"
+    else
+        # Analyze git diff for content patterns
+        local diff_content=$(git diff --cached)
+
+        if echo "$diff_content" | grep -q "TODO\|FIXME\|BUG"; then
+            detected_type="fix"
+        elif echo "$diff_content" | grep -q "performance\|optimize\|cache\|faster"; then
+            detected_type="perf"
+        elif echo "$diff_content" | grep -q "refactor\|cleanup\|reorganize"; then
+            detected_type="refactor"
+        else
+            # Default to feat for new functionality
+            detected_type="feat"
+        fi
+    fi
+
+    echo "$detected_type"
+}
+
+# Function to generate commit message template
+generate_commit_template() {
+    local commit_type="$1"
+    local scope="$2"
+    local description_hint="$3"
+
+    local template=""
+
+    if [[ -n "$scope" ]]; then
+        template="${commit_type}(${scope}): ${description_hint}"
+    else
+        template="${commit_type}: ${description_hint}"
+    fi
+
+    echo "$template"
+}
+
+# Function to get description hint based on changes
+get_description_hint() {
+    local commit_type="$1"
+    local scope="$2"
+    local changed_files=$(git diff --cached --name-only --diff-filter=ACM)
+
+    case "$commit_type" in
+        "feat")
+            case "$scope" in
+                "auth"|"auth-ui"|"auth-bff")
+                    echo "add authentication feature"
+                    ;;
+                "user"|"user-ui"|"user-bff")
+                    echo "add user management feature"
+                    ;;
+                "tenant"|"tenant-ui"|"tenant-bff")
+                    echo "add tenant management feature"
+                    ;;
+                "file"|"file-ui"|"file-bff")
+                    echo "add file management feature"
+                    ;;
+                "workflow"|"workflow-ui"|"workflow-bff")
+                    echo "add workflow feature"
+                    ;;
+                *)
+                    echo "add new feature"
+                    ;;
+            esac
+            ;;
+        "fix")
+            echo "resolve issue with"
+            ;;
+        "docs")
+            echo "update documentation for"
+            ;;
+        "test")
+            echo "add tests for"
+            ;;
+        "refactor")
+            echo "refactor code for"
+            ;;
+        "perf")
+            echo "improve performance of"
+            ;;
+        "style")
+            echo "update styling for"
+            ;;
+        "chore")
+            echo "update build/config for"
+            ;;
+        *)
+            echo "describe your changes"
+            ;;
+    esac
+}
+
+# Function to add conventional commit guidelines to message
+add_commit_guidelines() {
+    local msg_file="$1"
+
+    cat >> "$msg_file" << 'EOF'
+
+# Conventional Commits Guidelines for ADX CORE
+#
+# Format: <type>[optional scope]: <description>
+#
+# Types:
+#   feat:     A new feature
+#   fix:      A bug fix
+#   docs:     Documentation only changes
+#   style:    Changes that do not affect the meaning of the code
+#   refactor: A code change that neither fixes a bug nor adds a feature
+#   perf:     A code change that improves performance
+#   test:     Adding missing tests or correcting existing tests
+#   chore:    Changes to build process or auxiliary tools
+#
+# Scopes (Backend):
+#   auth, user, tenant, file, workflow, gateway, shared
+#
+# Scopes (Frontend):
+#   shell, auth-ui, tenant-ui, file-ui, user-ui, workflow-ui, dashboard-ui
+#
+# Scopes (BFF):
+#   auth-bff, tenant-bff, file-bff, user-bff, workflow-bff
+#
+# Scopes (Infrastructure):
+#   docker, ci, deps, config, scripts
+#
+# Examples:
+#   feat(auth): implement JWT refresh token mechanism
+#   fix(user-ui): resolve validation error in user form
+#   docs(api): add OpenAPI specification for auth endpoints
+#   chore(deps): update Rust dependencies to latest stable
+#
+# Breaking Changes:
+#   Add ! after type/scope: feat(auth)!: change JWT token structure
+#   Include BREAKING CHANGE: in footer with description
+#
+# Body (optional):
+#   Explain the motivation for the change and contrast this with previous behavior
+#
+# Footer (optional):
+#   Reference issues: Fixes #123, Closes #456
+#   Breaking changes: BREAKING CHANGE: describe the breaking change
+EOF
+}
+
+# Function to add staged files summary
+add_files_summary() {
+    local msg_file="$1"
+    local changed_files=$(git diff --cached --name-only --diff-filter=ACM)
+    local file_count=$(echo "$changed_files" | wc -l)
+
+    if [[ $file_count -gt 0 ]]; then
+        echo "" >> "$msg_file"
+        echo "# Files changed ($file_count):" >> "$msg_file"
+
+        # Group files by type
+        local rust_files=$(echo "$changed_files" | grep "\.rs$" | wc -l)
+        local ts_files=$(echo "$changed_files" | grep -E "\.(ts|tsx)$" | wc -l)
+        local js_files=$(echo "$changed_files" | grep -E "\.(js|jsx)$" | wc -l)
+        local doc_files=$(echo "$changed_files" | grep -E "\.(md|rst)$" | wc -l)
+        local config_files=$(echo "$changed_files" | grep -E "\.(json|yaml|yml|toml)$" | wc -l)
+
+        if [[ $rust_files -gt 0 ]]; then
+            echo "#   Rust files: $rust_files" >> "$msg_file"
+        fi
+        if [[ $ts_files -gt 0 ]]; then
+            echo "#   TypeScript files: $ts_files" >> "$msg_file"
+        fi
+        if [[ $js_files -gt 0 ]]; then
+            echo "#   JavaScript files: $js_files" >> "$msg_file"
+        fi
+        if [[ $doc_files -gt 0 ]]; then
+            echo "#   Documentation files: $doc_files" >> "$msg_file"
+        fi
+        if [[ $config_files -gt 0 ]]; then
+            echo "#   Configuration files: $config_files" >> "$msg_file"
+        fi
+
+        echo "#" >> "$msg_file"
+
+        # Show first 10 files
+        local display_count=10
+        local count=0
+        while IFS= read -r file && [[ $count -lt $display_count ]]; do
+            if [[ -n "$file" ]]; then
+                echo "#   $file" >> "$msg_file"
+                ((count++))
+            fi
+        done <<< "$changed_files"
+
+        if [[ $file_count -gt $display_count ]]; then
+            echo "#   ... and $((file_count - display_count)) more" >> "$msg_file"
+        fi
+    fi
+}
+
+# Function to add commit statistics
+add_commit_stats() {
+    local msg_file="$1"
+
+    # Get diff statistics
+    local stats=$(git diff --cached --stat | tail -n 1)
+
+    if [[ -n "$stats" ]]; then
+        echo "" >> "$msg_file"
+        echo "# Commit statistics:" >> "$msg_file"
+        echo "#   $stats" >> "$msg_file"
+    fi
+
+    # Add insertions/deletions per file type
+    local rust_stats=$(git diff --cached --numstat | grep "\.rs$" | awk '{add+=$1; del+=$2} END {print add" insertions, "del" deletions"}')
+    local ts_stats=$(git diff --cached --numstat | grep -E "\.(ts|tsx)$" | awk '{add+=$1; del+=$2} END {print add" insertions, "del" deletions"}')
+
+    if [[ "$rust_stats" != " insertions,  deletions" ]]; then
+        echo "#   Rust: $rust_stats" >> "$msg_file"
+    fi
+    if [[ "$ts_stats" != " insertions,  deletions" ]]; then
+        echo "#   TypeScript: $ts_stats" >> "$msg_file"
+    fi
+}
+
+# Function to add recent commit context
+add_recent_commits_context() {
+    local msg_file="$1"
+
+    echo "" >> "$msg_file"
+    echo "# Recent commits for context:" >> "$msg_file"
+
+    git log --oneline -5 --pretty=format:"#   %h %s (%an, %ar)" >> "$msg_file"
+    echo "" >> "$msg_file"
+}
+
+# Function to add branch information
+add_branch_info() {
+    local msg_file="$1"
+    local current_branch=$(git rev-parse --abbrev-ref HEAD)
+    local upstream_branch=$(git rev-parse --abbrev-ref --symbolic-full-name @{u} 2>/dev/null || echo "none")
+
+    echo "" >> "$msg_file"
+    echo "# Branch information:" >> "$msg_file"
+    echo "#   Current branch: $current_branch" >> "$msg_file"
+    echo "#   Upstream branch: $upstream_branch" >> "$msg_file"
+
+    # Check if branch is ahead/behind
+    if [[ "$upstream_branch" != "none" ]]; then
+        local ahead=$(git rev-list --count "$upstream_branch..HEAD" 2>/dev/null || echo "0")
+        local behind=$(git rev-list --count "HEAD..$upstream_branch" 2>/dev/null || echo "0")
+
+        if [[ $ahead -gt 0 ]]; then
+            echo "#   Ahead by: $ahead commits" >> "$msg_file"
+        fi
+        if [[ $behind -gt 0 ]]; then
+            echo "#   Behind by: $behind commits" >> "$msg_file"
+        fi
+    fi
+}
+
+# Function to detect and warn about potential issues
+detect_potential_issues() {
+    local msg_file="$1"
+    local issues_found=false
+
+    # Check for large files
+    local large_files=$(git diff --cached --name-only | xargs -I {} sh -c 'if [ -f "{}" ] && [ $(wc -c < "{}") -gt 1048576 ]; then echo "{}"; fi' 2>/dev/null)
+
+    if [[ -n "$large_files" ]]; then
+        if [[ "$issues_found" == "false" ]]; then
+            echo "" >> "$msg_file"
+            echo "# ⚠️  Potential Issues Detected:" >> "$msg_file"
+            issues_found=true
+        fi
+        echo "#   Large files (>1MB):" >> "$msg_file"
+        while IFS= read -r file; do
+            if [[ -n "$file" ]]; then
+                local size=$(wc -c < "$file" | awk '{print int($1/1024/1024)"MB"}')
+                echo "#     $file ($size)" >> "$msg_file"
+            fi
+        done <<< "$large_files"
+    fi
+
+    # Check for TODO/FIXME additions
+    local todos=$(git diff --cached | grep "^+" | grep -i "TODO\|FIXME\|XXX\|HACK" | wc -l)
+    if [[ $todos -gt 0 ]]; then
+        if [[ "$issues_found" == "false" ]]; then
+            echo "" >> "$msg_file"
+            echo "# ⚠️  Potential Issues Detected:" >> "$msg_file"
+            issues_found=true
+        fi
+        echo "#   Added $todos TODO/FIXME comments" >> "$msg_file"
+    fi
+
+    # Check for console.log additions in frontend code
+    local console_logs=$(git diff --cached | grep "^+" | grep "console\." | wc -l)
+    if [[ $console_logs -gt 0 ]]; then
+        if [[ "$issues_found" == "false" ]]; then
+            echo "" >> "$msg_file"
+            echo "# ⚠️  Potential Issues Detected:" >> "$msg_file"
+            issues_found=true
+        fi
+        echo "#   Added $console_logs console.log statements" >> "$msg_file"
+    fi
+}
+
+# Main execution function
+main() {
+    log_debug "Preparing commit message for: $COMMIT_MSG_FILE"
+    log_debug "Commit source: ${COMMIT_SOURCE:-none}"
+    log_debug "Commit SHA: ${COMMIT_SHA:-none}"
+
+    # Skip if this is an amend, merge, squash, or other special commit
+    if [[ "$COMMIT_SOURCE" == "merge" || "$COMMIT_SOURCE" == "squash" || "$COMMIT_SOURCE" == "commit" ]]; then
+        log_debug "Special commit type detected ($COMMIT_SOURCE), skipping template generation"
+        return 0
+    fi
+
+    # Check if message already exists and is not empty
+    if [[ -s "$COMMIT_MSG_FILE" ]] && ! grep -q "^#" "$COMMIT_MSG_FILE"; then
+        log_debug "Commit message already exists, enhancing with guidelines"
+
+        # Add guidelines to existing message
+        if [[ "$ENABLE_TEMPLATES" == "true" ]]; then
+            add_commit_guidelines "$COMMIT_MSG_FILE"
+            add_files_summary "$COMMIT_MSG_FILE"
+            add_commit_stats "$COMMIT_MSG_FILE"
+        fi
+
+        return 0
+    fi
+
+    log_info "Generating conventional commit template..."
+
+    # Detect scope and type if auto-detection is enabled
+    local detected_scope=""
+    local detected_type=""
+
+    if [[ "$ENABLE_AUTO_SCOPE" == "true" ]]; then
+        detected_scope=$(detect_scope_from_files)
+        detected_type=$(detect_commit_type)
+
+        log_debug "Detected type: ${detected_type:-none}"
+        log_debug "Detected scope: ${detected_scope:-none}"
+    fi
+
+    # Generate template
+    if [[ "$ENABLE_TEMPLATES" == "true" ]]; then
+        local description_hint=$(get_description_hint "$detected_type" "$detected_scope")
+        local template=$(generate_commit_template "$detected_type" "$detected_scope" "$description_hint")
+
+        # Write template to commit message file
+        echo "$template" > "$COMMIT_MSG_FILE"
+        echo "" >> "$COMMIT_MSG_FILE"
+
+        # Add additional context and guidelines
+        add_commit_guidelines "$COMMIT_MSG_FILE"
+        add_files_summary "$COMMIT_MSG_FILE"
+        add_commit_stats "$COMMIT_MSG_FILE"
+        add_recent_commits_context "$COMMIT_MSG_FILE"
+        add_branch_info "$COMMIT_MSG_FILE"
+        detect_potential_issues "$COMMIT_MSG_FILE"
+
+        log_success "Commit template generated with detected type: $detected_type${detected_scope:+ and scope: $detected_scope}"
+    else
+        log_debug "Template generation disabled"
+    fi
+}
+
+# Error handling
+handle_error() {
+    local exit_code=$?
+    log_error "Prepare commit message hook failed with exit code $exit_code"
+    exit $exit_code
+}
+
+trap handle_error ERR
+
+# Parse environment variables and flags
+if [[ "${1:-}" == "--help" || "${1:-}" == "-h" ]]; then
+    echo "Usage: $0 <commit-msg-file> [commit-source] [commit-sha]"
+    echo ""
+    echo "Environment variables:"
+    echo "  ENABLE_AUTO_SCOPE=true|false    Enable automatic scope detection (default: true)"
+    echo "  ENABLE_TEMPLATES=true|false     Enable commit message templates (default: true)"
+    echo "  VERBOSE=true|false              Enable verbose logging (default: false)"
+    echo ""
+    echo "Examples:"
+    echo "  # Standard usage (called by git)"
+    echo "  $0 .git/COMMIT_EDITMSG"
+    echo ""
+    echo "  # Disable auto-scope detection"
+    echo "  ENABLE_AUTO_SCOPE=false $0 .git/COMMIT_EDITMSG"
+    echo ""
+    echo "  # Disable templates completely"
+    echo "  ENABLE_TEMPLATES=false $0 .git/COMMIT_EDITMSG"
+    exit 0
+fi
+
+# Validate arguments
+if [[ $# -lt 1 ]]; then
+    log_error "Missing required argument: commit message file"
+    echo "Usage: $0 <commit-msg-file> [commit-source] [commit-sha]"
+    exit 1
+fi
+
+if [[ ! -f "$COMMIT_MSG_FILE" ]]; then
+    log_error "Commit message file does not exist: $COMMIT_MSG_FILE"
+    exit 1
+fi
+
+# Execute main function
+main "$@"

@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ADX CORE - Auth Micro-Frontend</title>
+    <style>
+      /* Primary colors for consistent theming */
+      :root {
+        --primary-50: #eff6ff;
+        --primary-100: #dbeafe;
+        --primary-500: #3b82f6;
+        --primary-600: #2563eb;
+        --primary-700: #1d4ed8;
+      }
+
+      .bg-primary-50 { background-color: var(--primary-50); }
+      .bg-primary-100 { background-color: var(--primary-100); }
+      .bg-primary-600 { background-color: var(--primary-600); }
+      .text-primary-600 { color: var(--primary-600); }
+      .border-primary-500 { border-color: var(--primary-500); }
+      .focus\:ring-primary-500:focus {
+        --tw-ring-color: var(--primary-500);
+        box-shadow: var(--tw-ring-inset) 0 0 0 calc(2px + var(--tw-ring-offset-width)) var(--tw-ring-color);
+      }
+      .focus\:border-primary-500:focus { border-color: var(--primary-500); }
+      .hover\:bg-primary-700:hover { background-color: var(--primary-700); }
+      .hover\:text-primary-500:hover { color: var(--primary-500); }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

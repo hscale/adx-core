@@ -100,3 +100,6 @@ venv/
 ENV/
 env.bak/
 venv.bak/
+
+# CI/CD Hook logs
+.kiro/hooks/logs/

@@ -1,0 +1,4 @@
+packages:
+  - "micro-frontends/*"
+  - "micro-frontends/shared/*"
+  - "bff-services/*"

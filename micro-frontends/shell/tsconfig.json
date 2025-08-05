@@ -1,0 +1,50 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "useDefineForClassFields": true,
+    "lib": ["ES2020", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "skipLibCheck": true,
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "react-jsx",
+
+    /* Linting */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+
+    /* Module Federation */
+    "allowSyntheticDefaultImports": true,
+    "esModuleInterop": true,
+
+    /* Path mapping */
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"],
+      "@shared/*": ["../shared/*"],
+      "@adx-core/shared-types": ["../shared/shared-types/src"],
+      "@adx-core/shared-utils": ["../shared/shared-utils/src"],
+      "@adx-core/event-bus": ["../shared/event-bus/src"],
+      "@adx-core/global-state": ["../shared/global-state/src"],
+      "@adx-core/monitoring": ["../shared/monitoring/src"],
+      "@adx-core/design-system": ["../shared/design-system/src"]
+    }
+  },
+  "include": [
+    "src",
+    "../shared/shared-types/src",
+    "../shared/shared-utils/src",
+    "../shared/event-bus/src",
+    "../shared/global-state/src",
+    "../shared/monitoring/src",
+    "../shared/design-system/src"
+  ],
+  "references": [{ "path": "./tsconfig.node.json" }]
+}

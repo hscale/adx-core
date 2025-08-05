@@ -4,11 +4,25 @@
 ```
 adx-core/                    # Main project root
 ├── adx-core/               # Core platform services (Rust backend)
-├── frontend/               # Universal frontend (React/TypeScript/Tauri)
-├── scripts/                # Root-level development scripts
-├── rules/                  # Development rules and guidelines
-├── .kiro/                  # Kiro IDE configuration and specs
-└── src/                    # Legacy/additional source (minimal usage)
+├── frontend/               # Legacy monolithic frontend (deprecated)
+├── micro-frontends/        # Frontend microservices architecture
+│   ├── shell/             # Shell application (Module Federation host)
+│   ├── auth-micro-app/    # Authentication micro-frontend
+│   ├── tenant-micro-app/  # Tenant management micro-frontend
+│   ├── file-micro-app/    # File management micro-frontend
+│   ├── user-micro-app/    # User management micro-frontend
+│   ├── workflow-micro-app/# Workflow management micro-frontend
+│   └── shared/            # Shared design system and utilities
+├── bff-services/          # Backend for Frontend services
+│   ├── auth-bff/          # Auth BFF (Node.js/TypeScript)
+│   ├── tenant-bff/        # Tenant BFF (Node.js/TypeScript)
+│   ├── file-bff/          # File BFF (Rust/Axum)
+│   ├── user-bff/          # User BFF (Rust/Axum)
+│   └── workflow-bff/      # Workflow BFF (Rust/Axum)
+├── scripts/               # Root-level development scripts
+├── rules/                 # Development rules and guidelines
+├── .kiro/                 # Kiro IDE configuration and specs
+└── src/                   # Legacy/additional source (minimal usage)
 ```
 
 ## Backend Structure (adx-core/)
@@ -33,27 +47,106 @@ adx-core/
 └── target/               # Rust build artifacts (gitignored)
 ```
 
-## Frontend Structure (frontend/)
+## Frontend Microservices Structure (micro-frontends/)
+
+### Shell Application (micro-frontends/shell/)
+```
+shell/
+├── src/
+│   ├── components/       # Shell-specific components
+│   │   ├── MicroFrontendLoader.tsx
+│   │   ├── NavigationShell.tsx
+│   │   └── GlobalErrorBoundary.tsx
+│   ├── providers/        # Global providers
+│   │   ├── GlobalAuthProvider.tsx
+│   │   ├── GlobalThemeProvider.tsx
+│   │   └── EventBusProvider.tsx
+│   ├── config/          # Configuration
+│   │   ├── microFrontends.ts
+│   │   └── i18n.ts
+│   ├── types/           # Shell-specific types
+│   └── utils/           # Shell utilities
+├── vite.config.ts       # Module Federation host config
+├── package.json         # Shell dependencies
+└── tsconfig.json        # TypeScript configuration
+```
+
+### Micro-Frontend Structure Template
+```
+{micro-frontend-name}/
+├── src/
+│   ├── components/       # Domain-specific components
+│   ├── pages/           # Domain pages
+│   ├── hooks/           # Domain hooks
+│   ├── services/        # Domain services (BFF integration)
+│   ├── types/           # Domain types
+│   ├── App.tsx          # Micro-frontend entry point
+│   └── bootstrap.tsx    # Standalone development entry
+├── vite.config.ts       # Module Federation remote config
+├── package.json         # Micro-frontend dependencies
+├── Dockerfile           # Container configuration
+└── tsconfig.json        # TypeScript configuration
+```
+
+### Shared Design System (micro-frontends/shared/)
+```
+shared/
+├── design-system/       # Shared UI components
+│   ├── components/      # Button, Input, Modal, etc.
+│   ├── tokens/          # Design tokens (colors, spacing)
+│   ├── themes/          # Theme configurations
+│   └── index.ts         # Design system exports
+├── types/               # Common TypeScript types
+├── utils/               # Shared utilities
+├── hooks/               # Shared React hooks
+└── package.json         # Shared package configuration
+```
+
+## BFF Services Structure (bff-services/)
+
+### Node.js BFF Template
+```
+{service}-bff/
+├── src/
+│   ├── routes/          # API route handlers
+│   ├── services/        # Business logic services
+│   ├── middleware/      # Express middleware
+│   ├── types/           # TypeScript types
+│   ├── utils/           # Utility functions
+│   └── server.ts        # Express server setup
+├── package.json         # Dependencies
+├── tsconfig.json        # TypeScript configuration
+└── Dockerfile           # Container configuration
+```
+
+### Rust BFF Template
+```
+{service}-bff/
+├── src/
+│   ├── handlers/        # Request handlers
+│   ├── services/        # Business logic
+│   ├── types.rs         # Type definitions
+│   ├── utils.rs         # Utility functions
+│   └── main.rs          # Axum server setup
+├── Cargo.toml           # Dependencies
+└── Dockerfile           # Container configuration
+```
+
+## Legacy Frontend Structure (frontend/) - Deprecated
 ```
 frontend/
 ├── src/
-│   ├── components/       # Reusable UI components
-│   │   └── ui/          # Base UI components (Button, LoadingSpinner)
-│   ├── pages/           # Page components
-│   │   └── auth/        # Authentication pages
-│   ├── layouts/         # Layout components (AuthLayout, DashboardLayout)
-│   ├── contexts/        # React contexts (Auth, Platform, Tenant, Theme)
-│   ├── hooks/           # Custom React hooks
-│   ├── services/        # API services and external integrations
-│   ├── types/           # TypeScript type definitions
-│   ├── utils/           # Utility functions
-│   └── i18n/            # Internationalization
-│       └── locales/     # Translation files (en.json, es.json)
-├── index.html           # HTML entry point
-├── package.json         # Dependencies and scripts
-├── vite.config.ts       # Vite configuration
-├── tailwind.config.js   # TailwindCSS configuration
-└── tsconfig.json        # TypeScript configuration
+│   ├── components/       # Reusable UI components (being migrated)
+│   ├── pages/           # Page components (being migrated)
+│   ├── layouts/         # Layout components (being migrated)
+│   ├── contexts/        # React contexts (being migrated)
+│   ├── hooks/           # Custom React hooks (being migrated)
+│   ├── services/        # API services (being migrated)
+│   ├── types/           # TypeScript types (being migrated)
+│   ├── utils/           # Utility functions (being migrated)
+│   └── i18n/            # Internationalization (being migrated)
+├── vite.config.ts       # Legacy Vite configuration
+└── package.json         # Legacy dependencies
 ```
 
 ## Service Structure Pattern
@@ -100,9 +193,14 @@ rules/
 ├── steering/            # AI assistant steering rules
 │   ├── product.md       # Product overview
 │   ├── tech.md          # Technology stack
-│   └── structure.md     # Project structure (this file)
+│   ├── structure.md     # Project structure (this file)
+│   └── frontend-microservices.md # Frontend microservices architecture
 └── specs/               # Development specifications
-    └── adx-core/        # Core platform specs
+    ├── adx-core/        # Core platform specs
+    └── frontend-microservices/ # Frontend microservices specs
+        ├── requirements.md
+        ├── design.md
+        └── tasks.md
 ```
 
 ## Naming Conventions
@@ -112,15 +210,18 @@ rules/
 - **Binary names**: `{service-name}` (e.g., `api-gateway`, `auth-service`)
 - **Module files**: Snake case (e.g., `user_service.rs`, `auth_middleware.rs`)
 
-### Frontend
+### Frontend Microservices
+- **Micro-Frontend Names**: kebab-case (e.g., `auth-micro-app`, `file-micro-app`)
 - **Components**: PascalCase (e.g., `LoginPage.tsx`, `DashboardLayout.tsx`)
 - **Hooks**: camelCase with `use` prefix (e.g., `useAuth.ts`, `usePlatform.ts`)
 - **Services**: camelCase (e.g., `api.ts`, `auth.ts`)
 - **Types**: PascalCase interfaces (e.g., `User`, `AuthContext`)
+- **BFF Services**: kebab-case with `-bff` suffix (e.g., `auth-bff`, `file-bff`)
 
 ### Directories
 - **Backend**: kebab-case (e.g., `auth-service`, `api-gateway`)
-- **Frontend**: camelCase (e.g., `components`, `contexts`, `services`)
+- **Frontend**: camelCase within micro-frontends (e.g., `components`, `contexts`, `services`)
+- **Micro-Frontends**: kebab-case (e.g., `auth-micro-app`, `tenant-micro-app`)
 
 ## File Organization Principles
 
@@ -146,14 +247,33 @@ use adx_shared::{RequestContext, TenantId};
 use crate::service::UserService;
 ```
 
-### TypeScript
+### TypeScript (Micro-Frontends)
 ```typescript
 // External libraries
 import React from 'react'
 import { useQuery } from '@tanstack/react-query'
 
+// Shared design system
+import { Button } from '@adx-core/design-system'
+import type { User } from '@adx-core/shared-types'
+
 // Internal modules with @ alias
-import { Button } from '@/components/ui/Button'
 import { useAuth } from '@/hooks/useAuth'
-import type { User } from '@/types'
+import { AuthService } from '@/services/auth'
+import type { LoginRequest } from '@/types'
+```
+
+### TypeScript (Shell Application)
+```typescript
+// External libraries
+import React from 'react'
+import { BrowserRouter } from 'react-router-dom'
+
+// Shared design system
+import { ThemeProvider } from '@adx-core/design-system'
+
+// Shell-specific modules
+import { MicroFrontendLoader } from '@/components/MicroFrontendLoader'
+import { EventBusProvider } from '@/providers/EventBusProvider'
+import type { MicroFrontendConfig } from '@/types'
 ```
