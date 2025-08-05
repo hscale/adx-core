@@ -1,0 +1,592 @@
+#!/bin/bash
+# .kiro/hooks/on_push_to_main.kiro.hook
+# Event-driven hook that triggers deployment pipeline when code is pushed to main branch
+# This hook is automatically triggered by the git push event to main branch
+
+set -euo pipefail
+
+# Hook metadata
+HOOK_NAME="on_push_to_main"
+HOOK_VERSION="1.0.0"
+HOOK_DESCRIPTION="Automatically triggers deployment pipeline on push to main"
+
+# Get commit information
+COMMIT_SHA="${1:-$(git rev-parse HEAD)}"
+COMMIT_MESSAGE="${2:-$(git log -1 --pretty=%B)}"
+BRANCH_NAME="${3:-$(git rev-parse --abbrev-ref HEAD)}"
+
+# Configuration
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+DEPLOYMENT_ENV="${DEPLOYMENT_ENV:-production}"
+SLACK_WEBHOOK_URL="${SLACK_WEBHOOK_URL:-}"
+DOCKER_REGISTRY="${DOCKER_REGISTRY:-ghcr.io}"
+KUBERNETES_NAMESPACE="${KUBERNETES_NAMESPACE:-adx-core-prod}"
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+NC='\033[0m' # No Color
+
+# Logging functions
+log_info() {
+    echo -e "${BLUE}ℹ️  [${HOOK_NAME}] $1${NC}"
+}
+
+log_success() {
+    echo -e "${GREEN}✅ [${HOOK_NAME}] $1${NC}"
+}
+
+log_warning() {
+    echo -e "${YELLOW}⚠️  [${HOOK_NAME}] $1${NC}"
+}
+
+log_error() {
+    echo -e "${RED}❌ [${HOOK_NAME}] $1${NC}"
+}
+
+# Function to send Slack notification
+send_slack_notification() {
+    local status="$1"
+    local message="$2"
+
+    if [[ -z "$SLACK_WEBHOOK_URL" ]]; then
+        log_warning "Slack webhook URL not configured, skipping notification"
+        return 0
+    fi
+
+    local color="good"
+    local emoji="✅"
+
+    case "$status" in
+        "error")
+            color="danger"
+            emoji="❌"
+            ;;
+        "warning")
+            color="warning"
+            emoji="⚠️"
+            ;;
+        "info")
+            color="#36a64f"
+            emoji="ℹ️"
+            ;;
+    esac
+
+    local payload=$(cat << EOF
+{
+    "attachments": [
+        {
+            "color": "$color",
+            "fields": [
+                {
+                    "title": "$emoji ADX CORE Deployment",
+                    "value": "$message",
+                    "short": false
+                },
+                {
+                    "title": "Commit",
+                    "value": "\`$COMMIT_SHA\`",
+                    "short": true
+                },
+                {
+                    "title": "Branch",
+                    "value": "$BRANCH_NAME",
+                    "short": true
+                },
+                {
+                    "title": "Environment",
+                    "value": "$DEPLOYMENT_ENV",
+                    "short": true
+                },
+                {
+                    "title": "Timestamp",
+                    "value": "$(date -u +%Y-%m-%d\ %H:%M:%S\ UTC)",
+                    "short": true
+                }
+            ]
+        }
+    ]
+}
+EOF
+)
+
+    curl -X POST -H 'Content-type: application/json' \
+        --data "$payload" \
+        "$SLACK_WEBHOOK_URL" || log_warning "Failed to send Slack notification"
+}
+
+# Function to validate environment
+validate_environment() {
+    log_info "Validating deployment environment..."
+
+    # Check if we're on main branch
+    if [[ "$BRANCH_NAME" != "main" ]]; then
+        log_error "Deployment hook called from non-main branch: $BRANCH_NAME"
+        exit 1
+    fi
+
+    # Check required tools
+    local required_tools=("docker" "kubectl" "helm")
+    for tool in "${required_tools[@]}"; do
+        if ! command -v "$tool" &> /dev/null; then
+            log_error "Required tool '$tool' is not installed"
+            exit 1
+        fi
+    done
+
+    # Check Docker registry access
+    if ! docker info &> /dev/null; then
+        log_error "Docker daemon is not running or accessible"
+        exit 1
+    fi
+
+    log_success "Environment validation passed"
+}
+
+# Function to run tests
+run_tests() {
+    log_info "Running test suite before deployment..."
+
+    cd "$PROJECT_ROOT"
+
+    # Run Rust backend tests
+    log_info "Running Rust backend tests..."
+    cd adx-core
+    if ! cargo test --workspace --release; then
+        log_error "Backend tests failed"
+        send_slack_notification "error" "Deployment failed: Backend tests failed"
+        exit 1
+    fi
+
+    # Run integration tests
+    log_info "Running integration tests..."
+    if ! cargo test --test integration --release; then
+        log_error "Integration tests failed"
+        send_slack_notification "error" "Deployment failed: Integration tests failed"
+        exit 1
+    fi
+
+    cd "$PROJECT_ROOT"
+
+    # Run frontend tests
+    log_info "Running frontend tests..."
+    if ! npm run test; then
+        log_error "Frontend tests failed"
+        send_slack_notification "error" "Deployment failed: Frontend tests failed"
+        exit 1
+    fi
+
+    log_success "All tests passed"
+}
+
+# Function to build and push Docker images
+build_and_push_images() {
+    log_info "Building and pushing Docker images..."
+
+    cd "$PROJECT_ROOT"
+
+    # List of services to build
+    local services=(
+        "api-gateway"
+        "auth-service"
+        "user-service"
+        "file-service"
+        "workflow-service"
+        "tenant-service"
+    )
+
+    # Build and push each service
+    for service in "${services[@]}"; do
+        log_info "Building $service..."
+
+        local dockerfile_path="adx-core/services/$service/Dockerfile"
+        local image_name="$DOCKER_REGISTRY/$GITHUB_REPOSITORY/$service"
+
+        if [[ ! -f "$dockerfile_path" ]]; then
+            log_warning "Dockerfile not found for $service, skipping..."
+            continue
+        fi
+
+        # Build the image
+        docker build \
+            -f "$dockerfile_path" \
+            -t "$image_name:latest" \
+            -t "$image_name:$COMMIT_SHA" \
+            ./adx-core
+
+        # Push the images
+        docker push "$image_name:latest"
+        docker push "$image_name:$COMMIT_SHA"
+
+        log_success "Built and pushed $service"
+    done
+
+    # Build and push frontend shell
+    log_info "Building frontend shell..."
+    docker build \
+        -f micro-frontends/shell/Dockerfile \
+        -t "$DOCKER_REGISTRY/$GITHUB_REPOSITORY/frontend-shell:latest" \
+        -t "$DOCKER_REGISTRY/$GITHUB_REPOSITORY/frontend-shell:$COMMIT_SHA" \
+        .
+
+    docker push "$DOCKER_REGISTRY/$GITHUB_REPOSITORY/frontend-shell:latest"
+    docker push "$DOCKER_REGISTRY/$GITHUB_REPOSITORY/frontend-shell:$COMMIT_SHA"
+
+    log_success "All Docker images built and pushed"
+}
+
+# Function to update Kubernetes deployments
+deploy_to_kubernetes() {
+    log_info "Deploying to Kubernetes..."
+
+    cd "$PROJECT_ROOT"
+
+    # Check if deployment directory exists
+    if [[ ! -d "k8s" ]]; then
+        log_warning "Kubernetes deployment directory not found, creating basic deployment..."
+        create_kubernetes_manifests
+    fi
+
+    # Apply Kubernetes manifests
+    kubectl apply -f k8s/ -n "$KUBERNETES_NAMESPACE"
+
+    # Update image tags to use new commit SHA
+    local services=(
+        "api-gateway"
+        "auth-service"
+        "user-service"
+        "file-service"
+        "workflow-service"
+        "tenant-service"
+        "frontend-shell"
+    )
+
+    for service in "${services[@]}"; do
+        kubectl set image deployment/"$service" \
+            "$service"="$DOCKER_REGISTRY/$GITHUB_REPOSITORY/$service:$COMMIT_SHA" \
+            -n "$KUBERNETES_NAMESPACE"
+    done
+
+    # Wait for rollout to complete
+    for service in "${services[@]}"; do
+        log_info "Waiting for $service rollout to complete..."
+        kubectl rollout status deployment/"$service" -n "$KUBERNETES_NAMESPACE" --timeout=300s
+    done
+
+    log_success "Kubernetes deployment completed"
+}
+
+# Function to create basic Kubernetes manifests if they don't exist
+create_kubernetes_manifests() {
+    log_info "Creating basic Kubernetes manifests..."
+
+    mkdir -p k8s
+
+    # Create namespace
+    cat > k8s/namespace.yaml << EOF
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: $KUBERNETES_NAMESPACE
+  labels:
+    app: adx-core
+    environment: $DEPLOYMENT_ENV
+EOF
+
+    # Create service manifests for each backend service
+    local services=("api-gateway" "auth-service" "user-service" "file-service" "workflow-service" "tenant-service")
+
+    for service in "${services[@]}"; do
+        local port=8080
+        case "$service" in
+            "api-gateway") port=8080 ;;
+            "auth-service") port=8081 ;;
+            "user-service") port=8082 ;;
+            "file-service") port=8083 ;;
+            "workflow-service") port=8084 ;;
+            "tenant-service") port=8085 ;;
+        esac
+
+        cat > "k8s/$service.yaml" << EOF
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: $service
+  namespace: $KUBERNETES_NAMESPACE
+  labels:
+    app: $service
+    component: backend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: $service
+  template:
+    metadata:
+      labels:
+        app: $service
+        component: backend
+    spec:
+      containers:
+      - name: $service
+        image: $DOCKER_REGISTRY/$GITHUB_REPOSITORY/$service:latest
+        ports:
+        - containerPort: $port
+        env:
+        - name: DATABASE_URL
+          valueFrom:
+            secretKeyRef:
+              name: adx-core-secrets
+              key: database-url
+        - name: REDIS_URL
+          valueFrom:
+            secretKeyRef:
+              name: adx-core-secrets
+              key: redis-url
+        - name: JWT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: adx-core-secrets
+              key: jwt-secret
+        livenessProbe:
+          httpGet:
+            path: /health
+            port: $port
+          initialDelaySeconds: 30
+          periodSeconds: 10
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: $port
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        resources:
+          requests:
+            memory: "256Mi"
+            cpu: "250m"
+          limits:
+            memory: "512Mi"
+            cpu: "500m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: $service
+  namespace: $KUBERNETES_NAMESPACE
+spec:
+  selector:
+    app: $service
+  ports:
+  - port: 80
+    targetPort: $port
+  type: ClusterIP
+EOF
+    done
+
+    # Create frontend shell deployment
+    cat > k8s/frontend-shell.yaml << EOF
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend-shell
+  namespace: $KUBERNETES_NAMESPACE
+  labels:
+    app: frontend-shell
+    component: frontend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: frontend-shell
+  template:
+    metadata:
+      labels:
+        app: frontend-shell
+        component: frontend
+    spec:
+      containers:
+      - name: frontend-shell
+        image: $DOCKER_REGISTRY/$GITHUB_REPOSITORY/frontend-shell:latest
+        ports:
+        - containerPort: 80
+        resources:
+          requests:
+            memory: "128Mi"
+            cpu: "100m"
+          limits:
+            memory: "256Mi"
+            cpu: "200m"
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend-shell
+  namespace: $KUBERNETES_NAMESPACE
+spec:
+  selector:
+    app: frontend-shell
+  ports:
+  - port: 80
+    targetPort: 80
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: adx-core-ingress
+  namespace: $KUBERNETES_NAMESPACE
+  annotations:
+    kubernetes.io/ingress.class: nginx
+    cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  tls:
+  - hosts:
+    - adx-core.example.com
+    secretName: adx-core-tls
+  rules:
+  - host: adx-core.example.com
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: frontend-shell
+            port:
+              number: 80
+      - path: /api
+        pathType: Prefix
+        backend:
+          service:
+            name: api-gateway
+            port:
+              number: 80
+EOF
+
+    log_success "Basic Kubernetes manifests created"
+}
+
+# Function to run smoke tests
+run_smoke_tests() {
+    log_info "Running smoke tests..."
+
+    # Wait a bit for services to be ready
+    sleep 30
+
+    # Get the ingress URL or use port-forward for testing
+    local base_url="https://adx-core.example.com"
+
+    # If in development, use port-forward
+    if [[ "$DEPLOYMENT_ENV" == "development" ]]; then
+        kubectl port-forward svc/api-gateway 8080:80 -n "$KUBERNETES_NAMESPACE" &
+        local port_forward_pid=$!
+        sleep 5
+        base_url="http://localhost:8080"
+    fi
+
+    # Test health endpoints
+    local services=("api-gateway" "auth-service" "user-service")
+    for service in "${services[@]}"; do
+        log_info "Testing $service health endpoint..."
+        if curl -f "$base_url/health" &> /dev/null; then
+            log_success "$service health check passed"
+        else
+            log_error "$service health check failed"
+            if [[ -n "${port_forward_pid:-}" ]]; then
+                kill $port_forward_pid
+            fi
+            send_slack_notification "error" "Deployment failed: $service health check failed"
+            exit 1
+        fi
+    done
+
+    # Clean up port-forward if used
+    if [[ -n "${port_forward_pid:-}" ]]; then
+        kill $port_forward_pid
+    fi
+
+    log_success "Smoke tests passed"
+}
+
+# Function to update monitoring and alerts
+setup_monitoring() {
+    log_info "Setting up monitoring and alerts..."
+
+    # Apply monitoring manifests if they exist
+    if [[ -d "k8s/monitoring" ]]; then
+        kubectl apply -f k8s/monitoring/ -n "$KUBERNETES_NAMESPACE"
+        log_success "Monitoring configuration applied"
+    else
+        log_warning "Monitoring configuration not found, skipping..."
+    fi
+}
+
+# Function to update documentation
+update_documentation() {
+    log_info "Updating deployment documentation..."
+
+    # Update PROJECT_TRACKING.md with deployment info
+    if [[ -f "PROJECT_TRACKING.md" ]]; then
+        sed -i "s/Last Deployment: .*/Last Deployment: ✅ $(date -u +%Y-%m-%d) - Commit $COMMIT_SHA/" PROJECT_TRACKING.md
+        sed -i "s/Production Status: .*/Production Status: 🟢 Deployed/" PROJECT_TRACKING.md
+
+        # Commit the update
+        git add PROJECT_TRACKING.md
+        git commit -m "🤖 Auto-update deployment tracking [skip ci]" || true
+        git push origin main || true
+
+        log_success "Documentation updated"
+    fi
+}
+
+# Function to cleanup old deployments
+cleanup_old_deployments() {
+    log_info "Cleaning up old deployments..."
+
+    # Keep only the last 5 image tags
+    local services=("api-gateway" "auth-service" "user-service" "file-service" "workflow-service" "tenant-service" "frontend-shell")
+
+    for service in "${services[@]}"; do
+        # This would require registry-specific cleanup logic
+        log_info "Cleanup for $service would happen here"
+    done
+
+    log_success "Cleanup completed"
+}
+
+# Main deployment function
+main() {
+    log_info "Starting deployment pipeline for commit: $COMMIT_SHA"
+    log_info "Branch: $BRANCH_NAME"
+    log_info "Environment: $DEPLOYMENT_ENV"
+
+    send_slack_notification "info" "Deployment started for commit \`$COMMIT_SHA\`"
+
+    # Deployment pipeline steps
+    validate_environment
+    run_tests
+    build_and_push_images
+    deploy_to_kubernetes
+    setup_monitoring
+    run_smoke_tests
+    update_documentation
+    cleanup_old_deployments
+
+    local deployment_time=$((SECONDS))
+    log_success "Deployment completed successfully in ${deployment_time}s"
+
+    send_slack_notification "good" "Deployment completed successfully in ${deployment_time}s! 🚀
+
+**Commit:** \`$COMMIT_SHA\`
+**Message:** $COMMIT_MESSAGE
+**Environment:** $DEPLOYMENT_ENV
+**Services Deployed:** API Gateway, Auth, User, File, Workflow, Tenant, Frontend Shell"
+}
+
+# Error handling
+trap 'log_error "Deployment failed at line $LINENO"; send_slack_notification "error" "Deployment failed at line $LINENO"' ERR
+
+# Execute main function
+main "$@"

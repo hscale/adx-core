@@ -1,0 +1,121 @@
+[workspace]
+resolver = "2"
+members = [
+    "backend/services/auth-service",
+    "backend/services/workflow-service",
+    "backend/services/file-service",
+    "backend/services/tenant-service",
+    "backend/services/api-gateway",
+    "backend/shared/types",
+    "backend/shared/temporal",
+    "backend/shared/database",
+    "backend/shared/auth",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+authors = ["ADX CORE Team <team@adx-core.com>"]
+license = "MIT"
+repository = "https://github.com/adx-core/adx-core-ai"
+homepage = "https://adx-core.com"
+documentation = "https://docs.adx-core.com"
+keywords = ["workflow", "temporal", "enterprise", "automation", "platform"]
+categories = ["web-programming", "asynchronous", "workflow"]
+description = "ADX CORE - Enterprise workflow orchestration platform with Temporal-First Architecture"
+
+[workspace.dependencies]
+# Web Framework and HTTP
+axum = "0.7"
+axum-extra = "0.9"
+tower = "0.4"
+tower-http = "0.5"
+hyper = "1.0"
+reqwest = { version = "0.11", features = ["json", "rustls-tls"] }
+
+# Async Runtime
+tokio = { version = "1.0", features = ["full"] }
+futures = "0.3"
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_yaml = "0.9"
+
+# Database
+sqlx = { version = "0.7", features = [
+    "runtime-tokio-rustls",
+    "postgres",
+    "uuid",
+    "chrono",
+    "migrate",
+] }
+redis = { version = "0.24", features = ["tokio-comp"] }
+
+# Temporal Workflow
+temporal-sdk = "0.1"
+temporal-sdk-core = "0.1"
+
+# Authentication and Security
+jsonwebtoken = "9.0"
+argon2 = "0.5"
+uuid = { version = "1.0", features = ["v4", "serde"] }
+
+# Time and Date
+chrono = { version = "0.4", features = ["serde"] }
+
+# Logging and Tracing
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-opentelemetry = "0.22"
+opentelemetry = "0.21"
+opentelemetry-jaeger = "0.20"
+
+# Error Handling
+thiserror = "1.0"
+anyhow = "1.0"
+
+# Configuration
+config = "0.14"
+dotenvy = "0.15"
+
+# Validation
+validator = { version = "0.16", features = ["derive"] }
+
+# Metrics and Monitoring
+metrics = "0.21"
+metrics-exporter-prometheus = "0.12"
+
+# File System and Storage
+tempfile = "3.0"
+mime = "0.3"
+mime_guess = "2.0"
+
+# Cryptography
+ring = "0.17"
+base64 = "0.21"
+
+# Testing
+tokio-test = "0.4"
+mockall = "0.11"
+
+[profile.dev]
+debug = true
+opt-level = 0
+overflow-checks = true
+
+[profile.release]
+debug = false
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.test]
+debug = true
+opt-level = 0
+
+[workspace.metadata.docs.rs]
+all-features = true
+rustdoc-args = ["--cfg", "docsrs"]

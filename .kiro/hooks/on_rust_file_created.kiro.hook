@@ -1,0 +1,570 @@
+#!/bin/bash
+# .kiro/hooks/on_rust_file_created.kiro.hook
+# Event-driven hook that generates test stubs when new Rust files are created
+# This hook is automatically triggered when a .rs file is created in the project
+
+set -euo pipefail
+
+# Hook metadata
+HOOK_NAME="on_rust_file_created"
+HOOK_VERSION="1.0.0"
+HOOK_DESCRIPTION="Automatically generates test stubs for new Rust files"
+
+# Get the file path from the first argument
+FILE_PATH="$1"
+FILE_NAME=$(basename "$FILE_PATH")
+FILE_DIR=$(dirname "$FILE_PATH")
+MODULE_NAME=$(basename "$FILE_NAME" .rs)
+
+# Log hook execution
+echo "🔧 [${HOOK_NAME}] Generating test stub for: $FILE_PATH"
+
+# Skip if file is already a test file or in tests directory
+if [[ "$FILE_PATH" == *"test"* ]] || [[ "$FILE_PATH" == *"tests/"* ]]; then
+    echo "ℹ️  [${HOOK_NAME}] Skipping test file: $FILE_PATH"
+    exit 0
+fi
+
+# Skip if file is main.rs or lib.rs (these don't typically need unit tests)
+if [[ "$MODULE_NAME" == "main" ]] || [[ "$MODULE_NAME" == "lib" ]]; then
+    echo "ℹ️  [${HOOK_NAME}] Skipping special file: $FILE_PATH"
+    exit 0
+fi
+
+# Determine if this is a service file or shared library
+IS_SERVICE_FILE=false
+IS_HANDLER_FILE=false
+IS_MODEL_FILE=false
+IS_REPOSITORY_FILE=false
+
+if [[ "$FILE_PATH" == *"services/"* ]]; then
+    IS_SERVICE_FILE=true
+fi
+
+if [[ "$MODULE_NAME" == *"handler"* ]] || [[ "$MODULE_NAME" == *"controller"* ]]; then
+    IS_HANDLER_FILE=true
+fi
+
+if [[ "$MODULE_NAME" == *"model"* ]] || [[ "$MODULE_NAME" == *"entity"* ]]; then
+    IS_MODEL_FILE=true
+fi
+
+if [[ "$MODULE_NAME" == *"repository"* ]] || [[ "$MODULE_NAME" == *"repo"* ]]; then
+    IS_REPOSITORY_FILE=true
+fi
+
+# Function to add unit tests to the created file
+add_unit_tests_to_file() {
+    local file_path="$1"
+    local module_name="$2"
+
+    # Check if the file already has tests
+    if grep -q "#\[cfg(test)\]" "$file_path" 2>/dev/null; then
+        echo "ℹ️  [${HOOK_NAME}] File already contains tests: $file_path"
+        return 0
+    fi
+
+    # Generate appropriate test template based on file type
+    local test_template=""
+
+    if [[ "$IS_HANDLER_FILE" == true ]]; then
+        test_template=$(cat << 'EOF'
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::http::StatusCode;
+    use axum_test::TestServer;
+    use serde_json::json;
+    use adx_shared::test_utils::*;
+
+    #[tokio::test]
+    async fn test_handler_success() {
+        // Arrange
+        let app = create_test_app().await;
+        let server = TestServer::new(app).unwrap();
+
+        // Act
+        let response = server
+            .get("/endpoint")
+            .await;
+
+        // Assert
+        assert_eq!(response.status_code(), StatusCode::OK);
+    }
+
+    #[tokio::test]
+    async fn test_handler_validation_error() {
+        // Arrange
+        let app = create_test_app().await;
+        let server = TestServer::new(app).unwrap();
+
+        // Act - Send invalid data
+        let response = server
+            .post("/endpoint")
+            .json(&json!({}))
+            .await;
+
+        // Assert
+        assert_eq!(response.status_code(), StatusCode::BAD_REQUEST);
+    }
+
+    #[tokio::test]
+    async fn test_handler_authorization() {
+        // Arrange
+        let app = create_test_app().await;
+        let server = TestServer::new(app).unwrap();
+
+        // Act - Request without auth token
+        let response = server
+            .get("/endpoint")
+            .await;
+
+        // Assert
+        assert_eq!(response.status_code(), StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn test_handler_tenant_isolation() {
+        // Arrange
+        let app = create_test_app().await;
+        let server = TestServer::new(app).unwrap();
+        let tenant1_token = create_test_jwt("tenant1").await;
+        let tenant2_token = create_test_jwt("tenant2").await;
+
+        // Act & Assert - Test tenant isolation
+        // TODO: Implement tenant-specific test logic
+    }
+}
+EOF
+)
+    elif [[ "$IS_REPOSITORY_FILE" == true ]]; then
+        test_template=$(cat << 'EOF'
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use adx_shared::test_utils::*;
+    use sqlx::PgPool;
+    use uuid::Uuid;
+
+    async fn setup_test_db() -> PgPool {
+        create_test_database().await
+    }
+
+    #[tokio::test]
+    async fn test_create_success() {
+        // Arrange
+        let pool = setup_test_db().await;
+        let repo = Repository::new(pool);
+
+        // Act
+        // TODO: Implement create test
+
+        // Assert
+        // TODO: Add assertions
+    }
+
+    #[tokio::test]
+    async fn test_find_by_id_success() {
+        // Arrange
+        let pool = setup_test_db().await;
+        let repo = Repository::new(pool);
+
+        // Act
+        // TODO: Implement find test
+
+        // Assert
+        // TODO: Add assertions
+    }
+
+    #[tokio::test]
+    async fn test_find_by_id_not_found() {
+        // Arrange
+        let pool = setup_test_db().await;
+        let repo = Repository::new(pool);
+        let non_existent_id = Uuid::new_v4();
+
+        // Act
+        // TODO: Implement not found test
+
+        // Assert
+        // TODO: Add assertions for not found case
+    }
+
+    #[tokio::test]
+    async fn test_update_success() {
+        // Arrange
+        let pool = setup_test_db().await;
+        let repo = Repository::new(pool);
+
+        // Act
+        // TODO: Implement update test
+
+        // Assert
+        // TODO: Add assertions
+    }
+
+    #[tokio::test]
+    async fn test_delete_success() {
+        // Arrange
+        let pool = setup_test_db().await;
+        let repo = Repository::new(pool);
+
+        // Act
+        // TODO: Implement delete test
+
+        // Assert
+        // TODO: Add assertions
+    }
+
+    #[tokio::test]
+    async fn test_tenant_isolation() {
+        // Arrange
+        let pool = setup_test_db().await;
+        let repo = Repository::new(pool);
+        let tenant1_id = Uuid::new_v4();
+        let tenant2_id = Uuid::new_v4();
+
+        // Act & Assert
+        // TODO: Implement tenant isolation tests
+    }
+}
+EOF
+)
+    elif [[ "$IS_MODEL_FILE" == true ]]; then
+        test_template=$(cat << 'EOF'
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use serde_json::json;
+    use uuid::Uuid;
+
+    #[test]
+    fn test_model_creation() {
+        // Arrange & Act
+        // TODO: Create model instance
+
+        // Assert
+        // TODO: Add assertions for model creation
+    }
+
+    #[test]
+    fn test_model_serialization() {
+        // Arrange
+        // TODO: Create model instance
+
+        // Act
+        let serialized = serde_json::to_string(&model).unwrap();
+
+        // Assert
+        assert!(!serialized.is_empty());
+        // TODO: Add more specific serialization tests
+    }
+
+    #[test]
+    fn test_model_deserialization() {
+        // Arrange
+        let json_data = json!({
+            // TODO: Add appropriate JSON structure
+        });
+
+        // Act
+        let result = serde_json::from_value(json_data);
+
+        // Assert
+        assert!(result.is_ok());
+        // TODO: Add more specific deserialization tests
+    }
+
+    #[test]
+    fn test_model_validation() {
+        // TODO: Add validation tests if applicable
+    }
+
+    #[test]
+    fn test_model_default_values() {
+        // TODO: Test default value behavior if applicable
+    }
+}
+EOF
+)
+    else
+        # Generic service/module tests
+        test_template=$(cat << 'EOF'
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use adx_shared::test_utils::*;
+
+    #[test]
+    fn test_module_basic_functionality() {
+        // Arrange
+        // TODO: Set up test data
+
+        // Act
+        // TODO: Call function under test
+
+        // Assert
+        // TODO: Add assertions
+    }
+
+    #[tokio::test]
+    async fn test_async_functionality() {
+        // Arrange
+        // TODO: Set up async test data
+
+        // Act
+        // TODO: Call async function under test
+
+        // Assert
+        // TODO: Add assertions
+    }
+
+    #[test]
+    fn test_error_handling() {
+        // Arrange
+        // TODO: Set up error conditions
+
+        // Act
+        // TODO: Call function that should error
+
+        // Assert
+        // TODO: Verify error handling
+    }
+
+    #[test]
+    fn test_edge_cases() {
+        // TODO: Test boundary conditions and edge cases
+    }
+}
+EOF
+)
+    fi
+
+    # Append the test template to the file
+    echo "$test_template" >> "$file_path"
+    echo "✅ [${HOOK_NAME}] Added unit tests to: $file_path"
+}
+
+# Function to create integration test file for services
+create_integration_test_file() {
+    local service_path="$1"
+    local service_name="$2"
+
+    # Determine the service directory
+    local service_dir=$(dirname "$service_path")
+    local integration_test_file="$service_dir/tests/integration_test.rs"
+
+    # Create tests directory if it doesn't exist
+    mkdir -p "$service_dir/tests"
+
+    # Skip if integration test already exists
+    if [[ -f "$integration_test_file" ]]; then
+        echo "ℹ️  [${HOOK_NAME}] Integration test already exists: $integration_test_file"
+        return 0
+    fi
+
+    # Generate integration test template
+    cat > "$integration_test_file" << EOF
+//! Integration tests for ${service_name} service
+//!
+//! These tests verify the service works correctly with external dependencies
+//! like databases, Redis, and other services.
+
+use adx_shared::test_utils::*;
+use reqwest::Client;
+use serde_json::json;
+use sqlx::PgPool;
+use std::time::Duration;
+use tokio::time::sleep;
+use uuid::Uuid;
+
+/// Test configuration for ${service_name} integration tests
+struct TestConfig {
+    pub service_url: String,
+    pub database_pool: PgPool,
+    pub client: Client,
+}
+
+impl TestConfig {
+    async fn new() -> Self {
+        let service_url = std::env::var("SERVICE_URL")
+            .unwrap_or_else(|_| "http://localhost:8080".to_string());
+
+        let database_pool = create_test_database().await;
+        let client = Client::new();
+
+        Self {
+            service_url,
+            database_pool,
+            client,
+        }
+    }
+}
+
+#[tokio::test]
+async fn test_service_health_check() {
+    let config = TestConfig::new().await;
+
+    let response = config
+        .client
+        .get(&format!("{}/health", config.service_url))
+        .send()
+        .await
+        .expect("Failed to send health check request");
+
+    assert_eq!(response.status(), 200);
+
+    let health_data: serde_json::Value = response
+        .json()
+        .await
+        .expect("Failed to parse health check response");
+
+    assert_eq!(health_data["status"], "healthy");
+}
+
+#[tokio::test]
+async fn test_service_metrics_endpoint() {
+    let config = TestConfig::new().await;
+
+    let response = config
+        .client
+        .get(&format!("{}/metrics", config.service_url))
+        .send()
+        .await
+        .expect("Failed to send metrics request");
+
+    assert_eq!(response.status(), 200);
+
+    let metrics_text = response
+        .text()
+        .await
+        .expect("Failed to get metrics text");
+
+    // Basic validation that we get Prometheus-formatted metrics
+    assert!(metrics_text.contains("# HELP"));
+    assert!(metrics_text.contains("# TYPE"));
+}
+
+#[tokio::test]
+async fn test_database_connectivity() {
+    let config = TestConfig::new().await;
+
+    // Test basic database connectivity
+    let result = sqlx::query("SELECT 1 as test_value")
+        .fetch_one(&config.database_pool)
+        .await;
+
+    assert!(result.is_ok());
+
+    let row = result.unwrap();
+    let test_value: i32 = row.get("test_value");
+    assert_eq!(test_value, 1);
+}
+
+#[tokio::test]
+async fn test_tenant_isolation() {
+    let config = TestConfig::new().await;
+
+    let tenant1_id = Uuid::new_v4();
+    let tenant2_id = Uuid::new_v4();
+
+    // TODO: Implement tenant isolation tests
+    // 1. Create data for tenant1
+    // 2. Create data for tenant2
+    // 3. Verify tenant1 cannot access tenant2's data
+    // 4. Verify tenant2 cannot access tenant1's data
+}
+
+#[tokio::test]
+async fn test_authentication_required() {
+    let config = TestConfig::new().await;
+
+    // TODO: Test endpoints that require authentication
+    // 1. Call protected endpoint without token - should get 401
+    // 2. Call protected endpoint with invalid token - should get 401
+    // 3. Call protected endpoint with valid token - should succeed
+}
+
+#[tokio::test]
+async fn test_rate_limiting() {
+    let config = TestConfig::new().await;
+
+    // TODO: Test rate limiting if implemented
+    // 1. Make requests within rate limit - should succeed
+    // 2. Exceed rate limit - should get 429
+    // 3. Wait for rate limit reset - should succeed again
+}
+
+#[tokio::test]
+async fn test_error_handling() {
+    let config = TestConfig::new().await;
+
+    // TODO: Test error handling scenarios
+    // 1. Invalid request format - should get 400
+    // 2. Resource not found - should get 404
+    // 3. Internal server error conditions - should get 500
+}
+
+#[tokio::test]
+async fn test_concurrent_requests() {
+    let config = TestConfig::new().await;
+
+    // TODO: Test concurrent request handling
+    // 1. Send multiple concurrent requests
+    // 2. Verify all succeed
+    // 3. Verify no race conditions or data corruption
+}
+
+#[tokio::test]
+async fn test_service_resilience() {
+    let config = TestConfig::new().await;
+
+    // TODO: Test service resilience
+    // 1. Test behavior when database is temporarily unavailable
+    // 2. Test timeout handling
+    // 3. Test circuit breaker behavior if implemented
+}
+EOF
+
+    echo "✅ [${HOOK_NAME}] Created integration test file: $integration_test_file"
+}
+
+# Main execution logic
+main() {
+    echo "🚀 [${HOOK_NAME}] Processing new Rust file: $FILE_PATH"
+
+    # Add unit tests to the created file
+    add_unit_tests_to_file "$FILE_PATH" "$MODULE_NAME"
+
+    # Create integration tests for service files
+    if [[ "$IS_SERVICE_FILE" == true ]] && [[ "$MODULE_NAME" == "main" ]]; then
+        create_integration_test_file "$FILE_PATH" "$MODULE_NAME"
+    fi
+
+    # Update Cargo.toml if this is a new service
+    if [[ "$IS_SERVICE_FILE" == true ]] && [[ "$MODULE_NAME" == "main" ]]; then
+        local service_dir=$(dirname "$FILE_PATH")
+        local cargo_toml="$service_dir/Cargo.toml"
+
+        if [[ -f "$cargo_toml" ]]; then
+            # Add test dependencies if not already present
+            if ! grep -q "dev-dependencies" "$cargo_toml"; then
+                echo "" >> "$cargo_toml"
+                echo "[dev-dependencies]" >> "$cargo_toml"
+                echo "axum-test = \"^15.0\"" >> "$cargo_toml"
+                echo "tokio-test = \"^0.4\"" >> "$cargo_toml"
+                echo "adx-shared = { path = \"../shared\", features = [\"test-utils\"] }" >> "$cargo_toml"
+                echo "✅ [${HOOK_NAME}] Added test dependencies to: $cargo_toml"
+            fi
+        fi
+    fi
+
+    echo "✨ [${HOOK_NAME}] Test stub generation completed for: $FILE_PATH"
+}
+
+# Execute main function
+main "$@"

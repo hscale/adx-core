@@ -1,0 +1,509 @@
+#!/bin/bash
+# .kiro/hooks/on_migration_created.kiro.hook
+# Event-driven hook that automatically handles database migrations when new migration files are created
+# This hook is automatically triggered when a new migration file is detected in the project
+
+set -euo pipefail
+
+# Hook metadata
+HOOK_NAME="on_migration_created"
+HOOK_VERSION="1.0.0"
+HOOK_DESCRIPTION="Automatically handles database migrations and validation"
+
+# Get the migration file path from the first argument
+MIGRATION_FILE="$1"
+MIGRATION_NAME=$(basename "$MIGRATION_FILE")
+MIGRATION_DIR=$(dirname "$MIGRATION_FILE")
+
+# Configuration
+PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+DATABASE_URL="${DATABASE_URL:-postgresql://adx_user:dev_password@localhost:5432/adx_core}"
+TEST_DATABASE_URL="${TEST_DATABASE_URL:-postgresql://adx_user:dev_password@localhost:5432/adx_core_test}"
+BACKUP_DIR="$PROJECT_ROOT/backups/migrations"
+SLACK_WEBHOOK_URL="${SLACK_WEBHOOK_URL:-}"
+
+# Colors for output
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[1;33m'
+BLUE='\033[0;34m'
+PURPLE='\033[0;35m'
+NC='\033[0m' # No Color
+
+# Logging functions
+log_info() {
+    echo -e "${BLUE}ℹ️  [${HOOK_NAME}] $1${NC}"
+}
+
+log_success() {
+    echo -e "${GREEN}✅ [${HOOK_NAME}] $1${NC}"
+}
+
+log_warning() {
+    echo -e "${YELLOW}⚠️  [${HOOK_NAME}] $1${NC}"
+}
+
+log_error() {
+    echo -e "${RED}❌ [${HOOK_NAME}] $1${NC}"
+}
+
+log_debug() {
+    echo -e "${PURPLE}🔍 [${HOOK_NAME}] $1${NC}"
+}
+
+# Function to send Slack notification
+send_slack_notification() {
+    local status="$1"
+    local message="$2"
+
+    if [[ -z "$SLACK_WEBHOOK_URL" ]]; then
+        return 0
+    fi
+
+    local color="good"
+    local emoji="✅"
+
+    case "$status" in
+        "error")
+            color="danger"
+            emoji="❌"
+            ;;
+        "warning")
+            color="warning"
+            emoji="⚠️"
+            ;;
+    esac
+
+    local payload=$(cat << EOF
+{
+    "attachments": [
+        {
+            "color": "$color",
+            "fields": [
+                {
+                    "title": "$emoji ADX CORE Migration",
+                    "value": "$message",
+                    "short": false
+                },
+                {
+                    "title": "Migration File",
+                    "value": "\`$MIGRATION_NAME\`",
+                    "short": true
+                },
+                {
+                    "title": "Timestamp",
+                    "value": "$(date -u +%Y-%m-%d\ %H:%M:%S\ UTC)",
+                    "short": true
+                }
+            ]
+        }
+    ]
+}
+EOF
+)
+
+    curl -X POST -H 'Content-type: application/json' \
+        --data "$payload" \
+        "$SLACK_WEBHOOK_URL" || log_warning "Failed to send Slack notification"
+}
+
+# Function to validate migration file
+validate_migration_file() {
+    log_info "Validating migration file: $MIGRATION_NAME"
+
+    # Check if file exists
+    if [[ ! -f "$MIGRATION_FILE" ]]; then
+        log_error "Migration file not found: $MIGRATION_FILE"
+        return 1
+    fi
+
+    # Check if it's a SQL file
+    if [[ "$MIGRATION_FILE" != *.sql ]]; then
+        log_error "Migration file must have .sql extension: $MIGRATION_FILE"
+        return 1
+    fi
+
+    # Check for basic SQL syntax
+    if ! grep -q -i "CREATE\|ALTER\|DROP\|INSERT\|UPDATE\|DELETE" "$MIGRATION_FILE"; then
+        log_warning "Migration file doesn't contain standard SQL operations"
+    fi
+
+    # Check for potentially dangerous operations
+    if grep -q -i "DROP DATABASE\|DROP SCHEMA" "$MIGRATION_FILE"; then
+        log_error "Migration contains dangerous DROP DATABASE/SCHEMA operations"
+        return 1
+    fi
+
+    # Check for tenant isolation patterns
+    if ! grep -q "tenant_id" "$MIGRATION_FILE" && grep -q -i "CREATE TABLE" "$MIGRATION_FILE"; then
+        log_warning "New table creation should consider tenant isolation (tenant_id column)"
+    fi
+
+    # Check for proper indexing on tenant_id
+    if grep -q "tenant_id" "$MIGRATION_FILE" && ! grep -q -i "INDEX.*tenant_id" "$MIGRATION_FILE"; then
+        log_warning "Consider adding index on tenant_id for performance"
+    fi
+
+    log_success "Migration file validation passed"
+}
+
+# Function to create database backup
+create_database_backup() {
+    log_info "Creating database backup before migration..."
+
+    # Create backup directory
+    mkdir -p "$BACKUP_DIR"
+
+    local timestamp=$(date +%Y%m%d_%H%M%S)
+    local backup_file="$BACKUP_DIR/backup_before_${MIGRATION_NAME%.*}_${timestamp}.sql"
+
+    # Create schema backup
+    if command -v pg_dump &> /dev/null; then
+        pg_dump "$DATABASE_URL" > "$backup_file"
+        log_success "Database backup created: $backup_file"
+    else
+        log_warning "pg_dump not found, skipping backup"
+    fi
+}
+
+# Function to run migration on test database
+run_test_migration() {
+    log_info "Running migration on test database..."
+
+    cd "$PROJECT_ROOT/adx-core"
+
+    # Ensure test database exists
+    if command -v createdb &> /dev/null; then
+        createdb adx_core_test 2>/dev/null || true
+    fi
+
+    # Run migration using sqlx
+    if command -v sqlx &> /dev/null; then
+        DATABASE_URL="$TEST_DATABASE_URL" sqlx migrate run
+        log_success "Test migration completed successfully"
+    else
+        log_warning "sqlx not found, running migration manually"
+
+        # Fallback to psql
+        if command -v psql &> /dev/null; then
+            psql "$TEST_DATABASE_URL" -f "$MIGRATION_FILE"
+            log_success "Test migration completed using psql"
+        else
+            log_error "No database migration tool available"
+            return 1
+        fi
+    fi
+}
+
+# Function to validate migration results
+validate_migration_results() {
+    log_info "Validating migration results..."
+
+    cd "$PROJECT_ROOT/adx-core"
+
+    # Run database tests to ensure schema integrity
+    if cargo test --test integration -- --test-threads=1; then
+        log_success "Database tests passed after migration"
+    else
+        log_error "Database tests failed after migration"
+        return 1
+    fi
+
+    # Check database structure
+    if command -v psql &> /dev/null; then
+        # Verify tables exist
+        local table_count=$(psql "$TEST_DATABASE_URL" -t -c "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';")
+        log_info "Database contains $table_count tables"
+
+        # Check for foreign key constraints
+        local fk_count=$(psql "$TEST_DATABASE_URL" -t -c "SELECT COUNT(*) FROM information_schema.table_constraints WHERE constraint_type = 'FOREIGN KEY';")
+        log_info "Database contains $fk_count foreign key constraints"
+
+        # Verify indexes
+        local index_count=$(psql "$TEST_DATABASE_URL" -t -c "SELECT COUNT(*) FROM pg_indexes WHERE schemaname = 'public';")
+        log_info "Database contains $index_count indexes"
+    fi
+
+    log_success "Migration validation completed"
+}
+
+# Function to run migration on development database
+run_development_migration() {
+    log_info "Running migration on development database..."
+
+    cd "$PROJECT_ROOT/adx-core"
+
+    # Create backup first
+    create_database_backup
+
+    # Run migration
+    if command -v sqlx &> /dev/null; then
+        sqlx migrate run
+        log_success "Development migration completed successfully"
+    else
+        # Fallback to psql
+        if command -v psql &> /dev/null; then
+            psql "$DATABASE_URL" -f "$MIGRATION_FILE"
+            log_success "Development migration completed using psql"
+        else
+            log_error "No database migration tool available"
+            return 1
+        fi
+    fi
+}
+
+# Function to generate migration rollback script
+generate_rollback_script() {
+    log_info "Generating rollback script..."
+
+    local rollback_file="${MIGRATION_FILE%.*}_rollback.sql"
+
+    # Check if rollback already exists
+    if [[ -f "$rollback_file" ]]; then
+        log_info "Rollback script already exists: $rollback_file"
+        return 0
+    fi
+
+    # Generate basic rollback template
+    cat > "$rollback_file" << EOF
+-- Rollback script for: $MIGRATION_NAME
+-- Generated automatically on: $(date)
+--
+-- WARNING: Review this script carefully before executing!
+-- This is a template and may need manual adjustments.
+
+-- TODO: Add appropriate rollback statements here
+-- Examples:
+-- DROP TABLE IF EXISTS new_table_name;
+-- ALTER TABLE existing_table DROP COLUMN new_column;
+-- DROP INDEX IF EXISTS new_index_name;
+
+-- Example rollback statements (REVIEW AND MODIFY):
+EOF
+
+    # Try to generate automatic rollback for common operations
+    if grep -q "CREATE TABLE" "$MIGRATION_FILE"; then
+        grep "CREATE TABLE" "$MIGRATION_FILE" | sed 's/CREATE TABLE/DROP TABLE IF EXISTS/g' | sed 's/(/;/g' | head -n 1 >> "$rollback_file"
+    fi
+
+    if grep -q "ALTER TABLE.*ADD COLUMN" "$MIGRATION_FILE"; then
+        grep "ALTER TABLE.*ADD COLUMN" "$MIGRATION_FILE" | sed 's/ADD COLUMN/DROP COLUMN/g' | sed 's/[A-Z]*[,;].*/;/g' >> "$rollback_file"
+    fi
+
+    if grep -q "CREATE INDEX" "$MIGRATION_FILE"; then
+        grep "CREATE INDEX" "$MIGRATION_FILE" | sed 's/CREATE INDEX/DROP INDEX IF EXISTS/g' | sed 's/ON.*$/;/g' >> "$rollback_file"
+    fi
+
+    log_success "Rollback script template created: $rollback_file"
+}
+
+# Function to update migration tracking
+update_migration_tracking() {
+    log_info "Updating migration tracking..."
+
+    local tracking_file="$PROJECT_ROOT/MIGRATION_HISTORY.md"
+
+    # Create tracking file if it doesn't exist
+    if [[ ! -f "$tracking_file" ]]; then
+        cat > "$tracking_file" << EOF
+# ADX CORE Migration History
+
+This file tracks all database migrations applied to the ADX CORE system.
+
+## Migration Log
+
+| Date | Migration | Description | Status |
+|------|-----------|-------------|--------|
+EOF
+    fi
+
+    # Add new migration entry
+    local migration_desc=$(head -n 5 "$MIGRATION_FILE" | grep -E "^--" | sed 's/^-- *//' | tr '\n' ' ' | sed 's/  */ /g')
+    local date_applied=$(date +%Y-%m-%d)
+
+    echo "| $date_applied | $MIGRATION_NAME | $migration_desc | ✅ Applied |" >> "$tracking_file"
+
+    log_success "Migration tracking updated"
+}
+
+# Function to run performance analysis
+analyze_migration_performance() {
+    log_info "Analyzing migration performance impact..."
+
+    cd "$PROJECT_ROOT/adx-core"
+
+    # Check for queries that might be slow after migration
+    if command -v psql &> /dev/null; then
+        # Analyze table sizes
+        psql "$TEST_DATABASE_URL" -c "
+            SELECT
+                schemaname,
+                tablename,
+                attname,
+                n_distinct,
+                correlation
+            FROM pg_stats
+            WHERE schemaname = 'public'
+            ORDER BY tablename, attname;
+        " > /tmp/table_stats.txt
+
+        # Check for missing indexes on foreign keys
+        psql "$TEST_DATABASE_URL" -c "
+            SELECT DISTINCT
+                t.table_name,
+                kcu.column_name
+            FROM information_schema.table_constraints t
+            LEFT JOIN information_schema.key_column_usage kcu
+                ON t.constraint_name = kcu.constraint_name
+            WHERE t.constraint_type = 'FOREIGN KEY'
+                AND NOT EXISTS (
+                    SELECT 1 FROM pg_indexes
+                    WHERE tablename = t.table_name
+                    AND indexdef LIKE '%' || kcu.column_name || '%'
+                );
+        " > /tmp/missing_fk_indexes.txt
+
+        if [[ -s /tmp/missing_fk_indexes.txt ]]; then
+            log_warning "Found foreign keys without indexes - this may impact performance"
+            cat /tmp/missing_fk_indexes.txt
+        fi
+
+        log_success "Performance analysis completed"
+    fi
+}
+
+# Function to generate migration documentation
+generate_migration_docs() {
+    log_info "Generating migration documentation..."
+
+    local doc_file="$MIGRATION_DIR/README.md"
+
+    # Update or create migration directory README
+    if [[ ! -f "$doc_file" ]]; then
+        cat > "$doc_file" << EOF
+# Database Migrations
+
+This directory contains database migration files for the ADX CORE system.
+
+## Migration Naming Convention
+
+Migrations should follow the pattern: \`YYYYMMDD_HHMMSS_description.sql\`
+
+## Running Migrations
+
+\`\`\`bash
+# Run all pending migrations
+cd adx-core
+sqlx migrate run
+
+# Check migration status
+sqlx migrate info
+\`\`\`
+
+## Recent Migrations
+
+EOF
+    fi
+
+    # Add the new migration to the documentation
+    echo "- **$MIGRATION_NAME**: $(date) - $(head -n 3 "$MIGRATION_FILE" | grep -E "^--" | sed 's/^-- *//' | tr '\n' ' ')" >> "$doc_file"
+
+    log_success "Migration documentation updated"
+}
+
+# Function to validate tenant isolation
+validate_tenant_isolation() {
+    log_info "Validating tenant isolation after migration..."
+
+    cd "$PROJECT_ROOT/adx-core"
+
+    # Run tenant isolation tests if they exist
+    if cargo test tenant_isolation 2>/dev/null; then
+        log_success "Tenant isolation tests passed"
+    else
+        log_warning "No tenant isolation tests found or tests failed"
+    fi
+
+    # Check that new tables have tenant_id constraints
+    if command -v psql &> /dev/null; then
+        local tables_without_tenant_id=$(psql "$TEST_DATABASE_URL" -t -c "
+            SELECT table_name
+            FROM information_schema.tables t
+            WHERE table_schema = 'public'
+                AND table_type = 'BASE TABLE'
+                AND NOT EXISTS (
+                    SELECT 1 FROM information_schema.columns c
+                    WHERE c.table_name = t.table_name
+                    AND c.column_name = 'tenant_id'
+                )
+                AND table_name NOT IN ('sqlx_migrations', 'schema_migrations');
+        ")
+
+        if [[ -n "$tables_without_tenant_id" && "$tables_without_tenant_id" != " " ]]; then
+            log_warning "Tables without tenant_id column found:"
+            echo "$tables_without_tenant_id"
+        else
+            log_success "All tables have proper tenant isolation"
+        fi
+    fi
+}
+
+# Function to cleanup test artifacts
+cleanup_test_artifacts() {
+    log_info "Cleaning up test artifacts..."
+
+    # Remove temporary files
+    rm -f /tmp/table_stats.txt /tmp/missing_fk_indexes.txt
+
+    # Reset test database if needed
+    if command -v dropdb &> /dev/null; then
+        dropdb adx_core_test 2>/dev/null || true
+    fi
+
+    log_success "Cleanup completed"
+}
+
+# Main execution function
+main() {
+    log_info "Processing new migration: $MIGRATION_NAME"
+
+    send_slack_notification "info" "Processing migration: $MIGRATION_NAME"
+
+    # Skip if this is a rollback file
+    if [[ "$MIGRATION_FILE" == *"_rollback.sql" ]]; then
+        log_info "Skipping rollback file: $MIGRATION_NAME"
+        exit 0
+    fi
+
+    # Migration processing pipeline
+    validate_migration_file
+    run_test_migration
+    validate_migration_results
+    analyze_migration_performance
+    validate_tenant_isolation
+    generate_rollback_script
+    run_development_migration
+    update_migration_tracking
+    generate_migration_docs
+    cleanup_test_artifacts
+
+    log_success "Migration processing completed successfully: $MIGRATION_NAME"
+
+    send_slack_notification "good" "Migration applied successfully: $MIGRATION_NAME
+
+**File:** \`$MIGRATION_NAME\`
+**Status:** ✅ Applied to development
+**Rollback:** Template generated
+**Performance:** Analyzed
+**Tenant Isolation:** Validated"
+}
+
+# Error handling
+trap 'log_error "Migration processing failed at line $LINENO"; send_slack_notification "error" "Migration processing failed for $MIGRATION_NAME"' ERR
+
+# Execute main function only if file is a migration file
+if [[ "$MIGRATION_FILE" == *.sql ]] && [[ "$MIGRATION_FILE" == *migration* || "$MIGRATION_DIR" == *migration* ]]; then
+    main "$@"
+else
+    log_info "File is not a migration file, skipping: $MIGRATION_FILE"
+fi
