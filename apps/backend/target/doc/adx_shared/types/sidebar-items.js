@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"struct":["ApiError","ApiResponse","RequestContext","ResponseMetadata"],"type":["CorrelationId","TenantId","UserId"]};

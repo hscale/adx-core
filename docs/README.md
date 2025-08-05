@@ -1,6 +1,6 @@
-# ADX Core AI - Documentation Hub
+# ADX CORE - Documentation Hub
 
-Welcome to the comprehensive documentation for ADX Core AI Platform - a next-generation multi-tenant SaaS ecosystem powered by AI workflow automation and advanced analytics.
+Welcome to the comprehensive documentation for ADX CORE - an enterprise workflow orchestration platform built on Temporal-first architecture with modern microservices patterns and extensible plugin ecosystem.
 
 ## 🚀 Quick Start
 
@@ -26,164 +26,170 @@ pnpm health-check
 - [Team Onboarding](onboarding/team-onboarding.md) - For new team members
 - [First Contribution Guide](onboarding/first-contribution.md) - Your first PR
 - [IDE Configuration](onboarding/ide-setup.md) - VS Code, JetBrains, etc.
+- [FAQ](onboarding/faq.md) - Common questions and answers
 
 ### 🏗️ Architecture & Design
 - [System Overview](architecture/system-overview.md) - High-level architecture
+- [Temporal-First Principles](architecture/temporal-first.md) - Workflow orchestration approach
 - [Microservices Architecture](architecture/microservices.md) - Backend services design
-- [Frontend Architecture](architecture/frontend.md) - Micro-frontends & BFF pattern
+- [Frontend Architecture](architecture/frontend.md) - Micro-frontends & Module Federation
 - [Database Design](architecture/database.md) - Multi-tenant data architecture
 - [Security Architecture](architecture/security.md) - Authentication & authorization
-- [Event-Driven Architecture](architecture/events.md) - Event bus & messaging
-- [AI Integration](architecture/ai-integration.md) - AI/ML pipeline architecture
+- [Plugin System](architecture/plugins.md) - Extensible plugin architecture
+- [Event-Driven Architecture](architecture/events.md) - Event sourcing & messaging
 
 ### 📡 API Documentation
-- [API Overview](api/overview.md) - REST API principles
-- [Authentication APIs](api/auth.md) - Login, logout, tokens
-- [User Management APIs](api/users.md) - User CRUD operations
-- [Tenant APIs](api/tenants.md) - Multi-tenant operations
-- [File Management APIs](api/files.md) - File upload, processing
-- [Workflow APIs](api/workflows.md) - Workflow orchestration
+- [API Overview](api/overview.md) - REST & GraphQL API principles
+- [Authentication APIs](api/auth.md) - Login, SSO, tokens, MFA
+- [User Management APIs](api/users.md) - User & tenant operations
+- [Workflow APIs](api/workflows.md) - Workflow orchestration & management
+- [File Management APIs](api/files.md) - File upload, processing, storage
+- [Plugin APIs](api/plugins.md) - Plugin development & marketplace
 - [WebSocket APIs](api/websockets.md) - Real-time communication
+- [OpenAPI Specifications](api/openapi/) - Machine-readable API specs
+
+### 🔌 Plugin Development
+- [Plugin Development Guide](plugins/development-guide.md) - Complete plugin development
+- [Plugin SDK Reference](plugins/sdk-reference.md) - API reference documentation
+- [Plugin Architecture](plugins/architecture.md) - How plugins work
+- [Plugin Marketplace](plugins/marketplace.md) - Publishing and distribution
+- [Example Plugins](plugins/examples/) - Real-world plugin examples
+- [Testing Plugins](plugins/testing.md) - Plugin testing strategies
 
 ### ⚙️ Operations & DevOps
 - [Deployment Guide](operations/deployment.md) - Production deployment
 - [Monitoring & Observability](operations/monitoring.md) - Logs, metrics, tracing
-- [Database Operations](operations/database.md) - Migrations, backups
-- [Security Operations](operations/security.md) - Security best practices
-- [Troubleshooting](operations/troubleshooting.md) - Common issues & solutions
-- [Performance Tuning](operations/performance.md) - Optimization guide
+- [Backup & Recovery](operations/backup.md) - Data protection strategies
+- [Scaling Guide](operations/scaling.md) - Horizontal and vertical scaling
+- [Security Operations](operations/security.md) - Security monitoring & compliance
+- [Troubleshooting](operations/troubleshooting.md) - Common issues and solutions
 
-## 🎯 Quick Navigation by Role
+### 🔒 Security & Compliance
+- [Security Overview](security/overview.md) - Security architecture
+- [Multi-Tenant Isolation](security/multi-tenancy.md) - Tenant data separation
+- [Authentication & Authorization](security/auth.md) - Identity management
+- [Compliance](security/compliance.md) - SOC 2, GDPR, HIPAA
+- [Security Best Practices](security/best-practices.md) - Development guidelines
+- [Vulnerability Management](security/vulnerabilities.md) - Security processes
 
-### 🧑‍💻 **Backend Developers**
-- [Backend Architecture](architecture/microservices.md)
-- [API Development Guide](api/overview.md)
-- [Database Schema](architecture/database.md)
-- [Testing Strategy](onboarding/testing.md)
+### 🧑‍💻 Development
+- [Development Workflow](development/workflow.md) - Git workflow and PR process
+- [Coding Standards](development/coding-standards.md) - Rust and TypeScript guidelines
+- [Testing Strategy](development/testing.md) - Unit, integration, E2E testing
+- [Performance Guidelines](development/performance.md) - Optimization techniques
+- [Code Review Process](development/code-review.md) - Review guidelines
+- [Release Process](development/releases.md) - Version management
 
-### 🎨 **Frontend Developers**
-- [Frontend Architecture](architecture/frontend.md)
-- [Micro-Frontend Development](onboarding/microfrontend-dev.md)
-- [Design System](api/design-system.md)
-- [BFF Integration](api/bff-integration.md)
+### 📱 Frontend Development
+- [Micro-Frontend Architecture](frontend/micro-frontends.md) - Module Federation setup
+- [Component Library](frontend/components.md) - Shared UI components
+- [State Management](frontend/state-management.md) - Application state patterns
+- [Routing & Navigation](frontend/routing.md) - Cross-micro-frontend routing
+- [Performance Optimization](frontend/performance.md) - Bundle optimization
+- [Testing Frontend](frontend/testing.md) - Component and integration testing
 
-### 🚀 **DevOps Engineers**
-- [Infrastructure Setup](operations/infrastructure.md)
-- [CI/CD Pipelines](operations/cicd.md)
-- [Monitoring Setup](operations/monitoring.md)
-- [Security Configuration](operations/security.md)
+### 🦀 Backend Development
+- [Rust Services](backend/rust-services.md) - Microservices development
+- [Temporal Workflows](backend/temporal-workflows.md) - Workflow development
+- [Database Patterns](backend/database.md) - Repository patterns and migrations
+- [API Design](backend/api-design.md) - RESTful API guidelines
+- [Error Handling](backend/error-handling.md) - Error management patterns
+- [Testing Backend](backend/testing.md) - Unit and integration testing
 
-### 👑 **Product Managers**
-- [Feature Development Process](onboarding/feature-process.md)
-- [API Capabilities](api/overview.md)
-- [Performance Metrics](operations/metrics.md)
-- [User Analytics](operations/analytics.md)
+## 🎯 Platform Features
 
-### 🎯 **Team Leads**
-- [Code Review Guidelines](onboarding/code-review.md)
-- [Architecture Decisions](architecture/decisions.md)
-- [Team Processes](onboarding/team-processes.md)
-- [Quality Standards](onboarding/quality-standards.md)
+### Core Capabilities
+- **🏢 Multi-Tenant Architecture** - Complete enterprise tenant isolation
+- **⚡ Temporal-First Workflows** - Reliable workflow orchestration
+- **🔌 Plugin Ecosystem** - WordPress-style extensibility
+- **📱 Cross-Platform** - Web, desktop, mobile support
+- **🔐 Enterprise Security** - SSO, RBAC, audit logging
+- **📊 Real-Time Monitoring** - Comprehensive observability
 
-## 🔧 Development Workflows
+### Workflow Management
+- **Visual Designer** - Drag-and-drop workflow creation
+- **Template Library** - Pre-built workflow templates
+- **Approval Chains** - Multi-level approval processes
+- **Event Triggers** - Workflow automation based on events
+- **Performance Analytics** - Workflow execution insights
 
-### Daily Development
-```bash
-# Start development environment
-pnpm dev
+### File Processing
+- **Multi-Provider Storage** - S3, Azure Blob, GCS support
+- **Processing Pipelines** - Automated file processing workflows
+- **Content Analysis** - Metadata extraction and indexing
+- **Security Scanning** - Virus and malware detection
+- **Version Control** - File versioning and history
 
-# Run tests
-pnpm test
+## 🚀 Getting Support
 
-# Build everything
-pnpm build
+### Community Resources
+- **GitHub Issues** - Bug reports and feature requests
+- **GitHub Discussions** - Community Q&A and ideas
+- **Discord Community** - Real-time chat with developers
+- **Stack Overflow** - Tag your questions with `adx-core`
 
-# Check code quality
-pnpm lint && pnpm type-check
-```
+### Documentation Feedback
+Found an issue with these docs? We welcome contributions:
+1. **Quick fixes** - Edit directly on GitHub
+2. **Major updates** - Open an issue first to discuss
+3. **New content** - Follow our [documentation guidelines](development/documentation.md)
 
-### Common Tasks
-- [Adding a New Service](onboarding/new-service.md)
-- [Creating a Micro-Frontend](onboarding/new-microfrontend.md)
-- [Adding Database Migrations](operations/migrations.md)
-- [Implementing APIs](api/implementation-guide.md)
+### Enterprise Support
+For enterprise customers:
+- **Dedicated Support** - 24/7 enterprise support channels
+- **Professional Services** - Implementation and training services
+- **Custom Development** - Tailored plugin development
+- **SLA Guarantees** - Uptime and response time guarantees
 
-## 📊 System Status
+## 📈 Roadmap & Releases
 
-### Service Health
-- **API Gateway**: ✅ Operational (Port 8080)
-- **Authentication**: ✅ Operational (Port 8081)
-- **User Service**: ✅ Operational (Port 8082)
-- **File Service**: ✅ Operational (Port 8083)
-- **Workflow Engine**: ✅ Operational (Port 8084)
+### Current Version: 2.0.0
+- ✅ Temporal-first workflow orchestration
+- ✅ Multi-tenant security architecture
+- ✅ Plugin system foundation
+- ✅ Cross-platform desktop support
 
-### Key Metrics
-- **Uptime**: 99.9%
-- **Response Time**: <100ms (p95)
-- **Error Rate**: <0.1%
-- **Test Coverage**: >85%
+### Upcoming Features
+- 🔄 **Plugin Marketplace** - Q1 2025
+- 📱 **Mobile Applications** - Q1 2025
+- 🌍 **Multi-Region Deployment** - Q2 2025
+- 📊 **Advanced Analytics** - Q2 2025
 
-## 🆘 Getting Help
+See our [detailed roadmap](roadmap.md) for more information.
 
-### Immediate Help
-- **Blockers**: #engineering-blockers (Slack)
-- **Architecture Questions**: @system-architect
-- **DevOps Issues**: @devops-team
+## 🏢 Enterprise Information
 
-### Self-Service Resources
-1. [Troubleshooting Guide](operations/troubleshooting.md)
-2. [FAQ](onboarding/faq.md)
-3. [Common Error Solutions](operations/error-solutions.md)
+### Deployment Options
+- **Cloud-Native** - Kubernetes deployment on any cloud
+- **Hybrid Cloud** - Mix of cloud and on-premises deployment
+- **On-Premises** - Complete on-premises deployment
+- **White-Label** - Customized deployment for partners
 
-### Office Hours
-- **Architecture Review**: Wednesdays 2-3 PM PST
-- **Code Review Sessions**: Fridays 10-11 AM PST
-- **DevOps Support**: Daily 9-10 AM PST
+### Compliance & Certifications
+- **SOC 2 Type II** - Security and availability controls
+- **GDPR Compliant** - European data protection compliance
+- **HIPAA Compatible** - Healthcare industry deployment
+- **ISO 27001** - Information security management
 
-## 🎯 Current Sprint Goals
-
-### Backend Team
-- [ ] Implement tenant isolation improvements
-- [ ] Add real-time notification system
-- [ ] Performance optimization (sub-100ms targets)
-
-### Frontend Team
-- [ ] Complete micro-frontend migration
-- [ ] Implement design system v2
-- [ ] Add offline-first capabilities
-
-### DevOps Team
-- [ ] Kubernetes migration
-- [ ] Enhanced monitoring dashboard
-- [ ] Automated security scanning
-
-## 📋 Contributing
-
-1. **Read**: [Contribution Guidelines](onboarding/contributing.md)
-2. **Setup**: [Development Environment](onboarding/development-setup.md)
-3. **Code**: Follow [Code Standards](onboarding/code-standards.md)
-4. **Test**: Run full test suite
-5. **Submit**: Create PR with [PR Template](onboarding/pr-template.md)
-
-## 📞 Emergency Contacts
-
-- **System Down**: @oncall-engineer (PagerDuty)
-- **Security Incident**: @security-team
-- **Data Issues**: @data-team
-- **Customer Impact**: @support-team
+### Integration Capabilities
+- **Enterprise SSO** - SAML, OAuth, LDAP integration
+- **API-First** - Complete platform functionality via APIs
+- **Webhook System** - Real-time event notifications
+- **SDK Support** - Multiple programming language SDKs
 
 ---
 
-## 📈 Metrics & KPIs
+## 📞 Contact Information
 
-- **Developer Velocity**: 95th percentile
-- **System Reliability**: 99.9% uptime
-- **Customer Satisfaction**: 4.8/5.0
-- **Security Score**: AAA rating
+- **Website**: https://adxcore.com
+- **Documentation**: https://docs.adxcore.com
+- **Community**: https://community.adxcore.com
+- **Support**: support@adxcore.com
+- **Sales**: sales@adxcore.com
+- **Security**: security@adxcore.com
 
 ---
 
-**Need to update this documentation?** 
-See our [Documentation Guidelines](onboarding/documentation-guidelines.md) and submit a PR!
+**Ready to automate your enterprise workflows?** 🚀
 
-*Last updated: [Auto-generated timestamp]*
+Start with our [Quick Start Guide](onboarding/quick-start.md) or explore the [Architecture Overview](architecture/system-overview.md).

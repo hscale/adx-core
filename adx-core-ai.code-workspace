@@ -6,15 +6,15 @@
     },
     {
       "name": "📱 Frontend Apps",
-      "path": "./apps/frontend"
+      "path": "./apps"
     },
     {
-      "name": "🔧 Backend Services",
-      "path": "./apps/backend"
+      "name": "🦀 Rust Services",
+      "path": "./services"
     },
     {
       "name": "🌉 BFF Services",
-      "path": "./apps/bff"
+      "path": "./bff"
     },
     {
       "name": "📦 Shared Packages",
@@ -33,7 +33,7 @@
       "path": "./docs"
     },
     {
-      "name": "🤖 AI Configuration",
+      "name": "📋 Specifications",
       "path": "./.kiro"
     }
   ],
@@ -42,14 +42,14 @@
     "typescript.suggest.autoImports": true,
     "typescript.workspaceSymbols.scope": "allOpenProjects",
     "eslint.workingDirectories": [
-      "apps/frontend",
-      "apps/bff",
+      "apps",
+      "bff",
       "packages"
     ],
     "rust-analyzer.cargo.allTargets": true,
     "rust-analyzer.check.command": "clippy",
     "rust-analyzer.linkedProjects": [
-      "./apps/backend/Cargo.toml"
+      "./services/Cargo.toml"
     ],
     "files.exclude": {
       "**/node_modules": true,
@@ -58,7 +58,8 @@
       "**/build": true,
       "**/.DS_Store": true,
       "**/coverage": true,
-      "**/.nyc_output": true
+      "**/.nyc_output": true,
+      "**/logs": true
     },
     "search.exclude": {
       "**/node_modules": true,
@@ -67,6 +68,7 @@
       "**/build": true,
       "**/coverage": true,
       "**/.git": true,
+      "**/logs": true,
       "pnpm-lock.yaml": true,
       "Cargo.lock": true
     },
@@ -74,7 +76,8 @@
       "**/node_modules/**": true,
       "**/target/**": true,
       "**/dist/**": true,
-      "**/build/**": true
+      "**/build/**": true,
+      "**/logs/**": true
     },
     "editor.formatOnSave": true,
     "editor.codeActionsOnSave": {
@@ -152,12 +155,12 @@
       "usernamehw.errorlens",
       "gruntfuggly.todo-tree",
       "eamodio.gitlens",
-      "ms-vscode.vscode-json",
       "formulahendry.auto-rename-tag",
       "christian-kohler.path-intellisense",
       "wayou.vscode-todo-highlight",
       "ms-vscode-remote.remote-containers",
-      "ms-azuretools.vscode-docker"
+      "ms-azuretools.vscode-docker",
+      "ms-vscode.vscode-typescript-next"
     ]
   },
   "tasks": {
@@ -218,7 +221,7 @@
         "label": "🔍 Lint & Format",
         "type": "shell",
         "command": "pnpm",
-        "args": ["lint", "&&", "pnpm", "format"],
+        "args": ["lint"],
         "group": "build",
         "presentation": {
           "echo": true,
@@ -263,12 +266,12 @@
         "problemMatcher": []
       },
       {
-        "label": "🦀 Rust: Build Backend",
+        "label": "🦀 Rust: Build Services",
         "type": "shell",
         "command": "cargo",
         "args": ["build", "--workspace"],
         "options": {
-          "cwd": "${workspaceFolder}/apps/backend"
+          "cwd": "${workspaceFolder}/services"
         },
         "group": "build",
         "presentation": {
@@ -282,12 +285,12 @@
         "problemMatcher": ["$rustc"]
       },
       {
-        "label": "🦀 Rust: Test Backend",
+        "label": "🦀 Rust: Test Services",
         "type": "shell",
         "command": "cargo",
         "args": ["test", "--workspace"],
         "options": {
-          "cwd": "${workspaceFolder}/apps/backend"
+          "cwd": "${workspaceFolder}/services"
         },
         "group": "test",
         "presentation": {
@@ -306,7 +309,7 @@
         "command": "cargo",
         "args": ["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"],
         "options": {
-          "cwd": "${workspaceFolder}/apps/backend"
+          "cwd": "${workspaceFolder}/services"
         },
         "group": "build",
         "presentation": {
@@ -350,6 +353,22 @@
           "clear": false
         },
         "problemMatcher": []
+      },
+      {
+        "label": "⚡ Temporal: Start Workflows",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["dev:temporal"],
+        "group": "build",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared",
+          "showReuseMessage": true,
+          "clear": false
+        },
+        "problemMatcher": []
       }
     ]
   },
@@ -360,29 +379,49 @@
         "name": "🦀 Debug: API Gateway",
         "type": "lldb",
         "request": "launch",
-        "program": "${workspaceFolder}/apps/backend/target/debug/api-gateway",
+        "program": "${workspaceFolder}/services/target/debug/api-gateway",
         "args": [],
-        "cwd": "${workspaceFolder}/apps/backend",
+        "cwd": "${workspaceFolder}/services",
         "sourceLanguages": ["rust"],
-        "preLaunchTask": "🦀 Rust: Build Backend"
+        "preLaunchTask": "🦀 Rust: Build Services"
       },
       {
         "name": "🦀 Debug: Auth Service",
         "type": "lldb",
         "request": "launch",
-        "program": "${workspaceFolder}/apps/backend/target/debug/auth-service",
+        "program": "${workspaceFolder}/services/target/debug/auth-service",
         "args": [],
-        "cwd": "${workspaceFolder}/apps/backend",
+        "cwd": "${workspaceFolder}/services",
         "sourceLanguages": ["rust"],
-        "preLaunchTask": "🦀 Rust: Build Backend"
+        "preLaunchTask": "🦀 Rust: Build Services"
+      },
+      {
+        "name": "🦀 Debug: Workflow Service",
+        "type": "lldb",
+        "request": "launch",
+        "program": "${workspaceFolder}/services/target/debug/workflow-service",
+        "args": [],
+        "cwd": "${workspaceFolder}/services",
+        "sourceLanguages": ["rust"],
+        "preLaunchTask": "🦀 Rust: Build Services"
+      },
+      {
+        "name": "🦀 Debug: File Service",
+        "type": "lldb",
+        "request": "launch",
+        "program": "${workspaceFolder}/services/target/debug/file-service",
+        "args": [],
+        "cwd": "${workspaceFolder}/services",
+        "sourceLanguages": ["rust"],
+        "preLaunchTask": "🦀 Rust: Build Services"
       },
       {
         "name": "🧪 Debug: Rust Tests",
         "type": "lldb",
         "request": "launch",
-        "program": "${workspaceFolder}/apps/backend/target/debug/deps/${input:testName}",
+        "program": "${workspaceFolder}/services/target/debug/deps/${input:testName}",
         "args": [],
-        "cwd": "${workspaceFolder}/apps/backend",
+        "cwd": "${workspaceFolder}/services",
         "sourceLanguages": ["rust"]
       },
       {
@@ -391,8 +430,8 @@
         "request": "attach",
         "port": 9229,
         "restart": true,
-        "localRoot": "${workspaceFolder}/apps/frontend",
-        "remoteRoot": "${workspaceFolder}/apps/frontend"
+        "localRoot": "${workspaceFolder}/apps",
+        "remoteRoot": "${workspaceFolder}/apps"
       }
     ],
     "inputs": [

@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["ReviewDecisionType"],"fn":["access_review_workflow","permission_audit_workflow","role_assignment_workflow","security_incident_workflow","validate_role_assignment_placeholder"],"struct":["ApprovalDecision","ReviewDecision","ValidationResult"],"type":["WorkflowResult"]};

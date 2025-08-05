@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["HealthStatus"],"fn":["init_tracing"],"struct":["HealthChecker","ObservabilityManager"],"trait":["HealthCheck"]};

@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"mod":["activities","service","types","workflows"]};

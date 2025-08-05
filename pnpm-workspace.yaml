@@ -1,25 +1,37 @@
-# ADX Core AI - PNPM Workspace Configuration
-# Modern monorepo workspace setup following FAANG best practices
+# ADX CORE - PNPM Workspace Configuration
+# Enterprise workflow orchestration platform workspace setup
 
 packages:
-  # Frontend Applications
-  - "apps/frontend/*"
-  - "apps/frontend/shell"
+  # Frontend Applications (React Micro-frontends)
+  - "apps/*"
+  - "apps/shell"
+  - "apps/auth"
+  - "apps/workflow"
+  - "apps/file"
+  - "apps/user"
+  - "apps/settings"
 
-  # Backend-for-Frontend Services (Node.js/TypeScript)
-  - "apps/bff/*"
+  # Backend-for-Frontend Services
+  - "bff/*"
+  - "bff/auth-bff"
+  - "bff/workflow-bff"
+  - "bff/file-bff"
+  - "bff/user-bff"
+  - "bff/settings-bff"
 
   # Shared Packages
   - "packages/*"
-  - "packages/design-system"
   - "packages/shared-types"
-  - "packages/shared-utils"
-  - "packages/event-bus"
-  - "packages/global-state"
-  - "packages/monitoring"
+  - "packages/ui-components"
+  - "packages/temporal-workflows"
+  - "packages/common-utils"
+  - "packages/database-schemas"
 
   # Development Tools
   - "tools/*"
+  - "tools/codegen"
+  - "tools/scripts"
+  - "tools/testing"
 
   # Documentation (if using Node.js tooling)
   - "docs"
@@ -30,21 +42,24 @@ exclude:
   - "**/dist"
   - "**/build"
   - "**/coverage"
+  - "**/target"
 
   # Dependencies
   - "**/node_modules"
+  - "**/Cargo.lock"
 
-  # Backend (Rust) applications
-  - "apps/backend"
-  - "apps/backend/**"
+  # Backend (Rust) services - managed by Cargo workspace
+  - "services"
+  - "services/**"
 
-  # Infrastructure
+  # Infrastructure as Code
   - "infrastructure/**"
 
   # Temporary files
   - "**/.DS_Store"
   - "**/tmp"
   - "**/temp"
+  - "**/logs"
 
   # IDE files
   - "**/.vscode"
@@ -52,6 +67,9 @@ exclude:
 
   # Git
   - "**/.git"
+
+  # Project specifications
+  - ".kiro/**"
 
 # Workspace settings
 settings:
@@ -72,8 +90,15 @@ settings:
     - "react"
     - "react-dom"
     - "@tanstack/*"
+    - "tailwindcss*"
+    - "zustand"
 
   # Don't hoist these to avoid version conflicts
   never-hoist-pattern:
     - "@module-federation/*"
     - "webpack*"
+    - "@webpack/*"
+
+  # Workspace optimization
+  enable-pre-post-scripts: true
+  prefer-workspace-packages: true

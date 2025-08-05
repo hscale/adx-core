@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["WorkflowStatus"],"fn":["check_permissions_activity","publish_workflow_event_activity","validate_input_activity"],"struct":["StandardWorkflowInput","StandardWorkflowOutput","ValidationResult","WorkflowContext","WorkflowEvent"]};

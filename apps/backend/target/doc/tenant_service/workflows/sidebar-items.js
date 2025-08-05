@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"enum":["BackupStatus","DeletionStatus"],"fn":["create_rollback_plan","tenant_backup_workflow","tenant_deletion_workflow","tenant_monitoring_workflow","tenant_provisioning_workflow","tenant_upgrade_workflow"],"struct":["BackupComponent","TenantBackupInput","TenantBackupOutput","TenantDeletionOutput"]};

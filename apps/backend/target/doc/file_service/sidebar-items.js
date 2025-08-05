@@ -1,1 +1,0 @@
-window.SIDEBAR_ITEMS = {"fn":["delete_file","get_file","get_file_metadata","health_check","main","share_file","upload_file"],"mod":["workflows"],"struct":["AppState","FileMetadata","FileSharePermissions","FileShareRequest","FileShareResponse","FileUploadResponse"]};
