@@ -23,6 +23,8 @@ use uuid::Uuid;
 mod auth;
 mod jwt;
 mod rbac;
+mod repositories;
+mod services;
 
 use auth::AuthService;
 use jwt::JwtService;
