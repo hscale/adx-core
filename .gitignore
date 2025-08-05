@@ -4,6 +4,9 @@ adx-core/target/
 **/*.rs.bk
 Cargo.lock
 
+#Kiro/AI IDE configure
+.kiro/
+
 # IDE
 .vscode/
 .idea/

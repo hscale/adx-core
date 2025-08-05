@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"fn":["auth_middleware","determine_service_from_path","health_check","main","proxy_request","validate_token_with_auth_service"],"struct":["AppState","ServiceRegistry","TokenClaims"]};

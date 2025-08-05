@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["EventBusError","EventHandlerError"],"struct":["Event","EventMetadata","EventSubscription","InMemoryEventBus"],"trait":["EventBus","EventHandler"]};

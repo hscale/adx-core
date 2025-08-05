@@ -1,0 +1,1 @@
+window.SIDEBAR_ITEMS = {"enum":["CommonError","SortOrder"],"mod":["database","events","observability","temporal","types"],"struct":["ApiResponse","HealthCheck","PaginatedResult","Pagination","RepositoryFilters","ResponseMetadata","ServiceConfig","ServiceHealthStatus","ServiceMetrics"],"trait":["BaseService","Repository"]};

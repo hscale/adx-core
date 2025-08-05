@@ -1,0 +1,407 @@
+{
+  "folders": [
+    {
+      "name": "🏠 Root",
+      "path": "."
+    },
+    {
+      "name": "📱 Frontend Apps",
+      "path": "./apps/frontend"
+    },
+    {
+      "name": "🔧 Backend Services",
+      "path": "./apps/backend"
+    },
+    {
+      "name": "🌉 BFF Services",
+      "path": "./apps/bff"
+    },
+    {
+      "name": "📦 Shared Packages",
+      "path": "./packages"
+    },
+    {
+      "name": "🛠️ Development Tools",
+      "path": "./tools"
+    },
+    {
+      "name": "☁️ Infrastructure",
+      "path": "./infrastructure"
+    },
+    {
+      "name": "📚 Documentation",
+      "path": "./docs"
+    },
+    {
+      "name": "🤖 AI Configuration",
+      "path": "./.kiro"
+    }
+  ],
+  "settings": {
+    "typescript.preferences.includePackageJsonAutoImports": "auto",
+    "typescript.suggest.autoImports": true,
+    "typescript.workspaceSymbols.scope": "allOpenProjects",
+    "eslint.workingDirectories": [
+      "apps/frontend",
+      "apps/bff",
+      "packages"
+    ],
+    "rust-analyzer.cargo.allTargets": true,
+    "rust-analyzer.check.command": "clippy",
+    "rust-analyzer.linkedProjects": [
+      "./apps/backend/Cargo.toml"
+    ],
+    "files.exclude": {
+      "**/node_modules": true,
+      "**/target": true,
+      "**/dist": true,
+      "**/build": true,
+      "**/.DS_Store": true,
+      "**/coverage": true,
+      "**/.nyc_output": true
+    },
+    "search.exclude": {
+      "**/node_modules": true,
+      "**/target": true,
+      "**/dist": true,
+      "**/build": true,
+      "**/coverage": true,
+      "**/.git": true,
+      "pnpm-lock.yaml": true,
+      "Cargo.lock": true
+    },
+    "files.watcherExclude": {
+      "**/node_modules/**": true,
+      "**/target/**": true,
+      "**/dist/**": true,
+      "**/build/**": true
+    },
+    "editor.formatOnSave": true,
+    "editor.codeActionsOnSave": {
+      "source.fixAll.eslint": true,
+      "source.organizeImports": true
+    },
+    "emmet.includeLanguages": {
+      "rust": "html"
+    },
+    "[typescript]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[typescriptreact]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[javascript]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[javascriptreact]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[json]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "[rust]": {
+      "editor.defaultFormatter": "rust-lang.rust-analyzer",
+      "editor.formatOnSave": true
+    },
+    "[toml]": {
+      "editor.defaultFormatter": "tamasfe.even-better-toml"
+    },
+    "[yaml]": {
+      "editor.defaultFormatter": "redhat.vscode-yaml"
+    },
+    "[markdown]": {
+      "editor.defaultFormatter": "esbenp.prettier-vscode"
+    },
+    "git.ignoreLimitWarning": true,
+    "explorer.fileNesting.enabled": true,
+    "explorer.fileNesting.expand": false,
+    "explorer.fileNesting.patterns": {
+      "*.ts": "${capture}.js, ${capture}.d.ts, ${capture}.js.map",
+      "*.tsx": "${capture}.js, ${capture}.jsx",
+      "package.json": "package-lock.json, pnpm-lock.yaml, yarn.lock, .npmrc",
+      "Cargo.toml": "Cargo.lock",
+      "tsconfig.json": "tsconfig.*.json",
+      "vite.config.*": "vite.config.*.timestamp-*",
+      ".env": ".env.*, env.d.ts",
+      "docker-compose.yml": "docker-compose.*.yml, Dockerfile*",
+      "README.md": "CHANGELOG.md, CONTRIBUTING.md, LICENSE*"
+    },
+    "terminal.integrated.env.osx": {
+      "PROJECT_ROOT": "${workspaceFolder}"
+    },
+    "terminal.integrated.env.linux": {
+      "PROJECT_ROOT": "${workspaceFolder}"
+    },
+    "terminal.integrated.env.windows": {
+      "PROJECT_ROOT": "${workspaceFolder}"
+    }
+  },
+  "extensions": {
+    "recommendations": [
+      "rust-lang.rust-analyzer",
+      "esbenp.prettier-vscode",
+      "dbaeumer.vscode-eslint",
+      "bradlc.vscode-tailwindcss",
+      "ms-vscode.vscode-typescript-next",
+      "ms-vscode.vscode-json",
+      "redhat.vscode-yaml",
+      "tamasfe.even-better-toml",
+      "ms-playwright.playwright",
+      "ms-vscode.test-adapter-converter",
+      "streetsidesoftware.code-spell-checker",
+      "usernamehw.errorlens",
+      "gruntfuggly.todo-tree",
+      "eamodio.gitlens",
+      "ms-vscode.vscode-json",
+      "formulahendry.auto-rename-tag",
+      "christian-kohler.path-intellisense",
+      "wayou.vscode-todo-highlight",
+      "ms-vscode-remote.remote-containers",
+      "ms-azuretools.vscode-docker"
+    ]
+  },
+  "tasks": {
+    "version": "2.0.0",
+    "tasks": [
+      {
+        "label": "🚀 Start Development Environment",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["dev"],
+        "group": {
+          "kind": "build",
+          "isDefault": true
+        },
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "new",
+          "showReuseMessage": true,
+          "clear": false
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "🏗️ Build All",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["build"],
+        "group": "build",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared",
+          "showReuseMessage": true,
+          "clear": false
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "🧪 Run Tests",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["test"],
+        "group": "test",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared",
+          "showReuseMessage": true,
+          "clear": false
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "🔍 Lint & Format",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["lint", "&&", "pnpm", "format"],
+        "group": "build",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared",
+          "showReuseMessage": true,
+          "clear": false
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "🩺 Health Check",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["health-check"],
+        "group": "test",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared",
+          "showReuseMessage": true,
+          "clear": false
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "🧹 Clean & Reset",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["reset"],
+        "group": "build",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared",
+          "showReuseMessage": true,
+          "clear": false
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "🦀 Rust: Build Backend",
+        "type": "shell",
+        "command": "cargo",
+        "args": ["build", "--workspace"],
+        "options": {
+          "cwd": "${workspaceFolder}/apps/backend"
+        },
+        "group": "build",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared",
+          "showReuseMessage": true,
+          "clear": false
+        },
+        "problemMatcher": ["$rustc"]
+      },
+      {
+        "label": "🦀 Rust: Test Backend",
+        "type": "shell",
+        "command": "cargo",
+        "args": ["test", "--workspace"],
+        "options": {
+          "cwd": "${workspaceFolder}/apps/backend"
+        },
+        "group": "test",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared",
+          "showReuseMessage": true,
+          "clear": false
+        },
+        "problemMatcher": ["$rustc"]
+      },
+      {
+        "label": "🦀 Rust: Clippy",
+        "type": "shell",
+        "command": "cargo",
+        "args": ["clippy", "--workspace", "--all-targets", "--", "-D", "warnings"],
+        "options": {
+          "cwd": "${workspaceFolder}/apps/backend"
+        },
+        "group": "build",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared",
+          "showReuseMessage": true,
+          "clear": false
+        },
+        "problemMatcher": ["$rustc"]
+      },
+      {
+        "label": "🐳 Docker: Start Infrastructure",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["dev:infrastructure"],
+        "group": "build",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared",
+          "showReuseMessage": true,
+          "clear": false
+        },
+        "problemMatcher": []
+      },
+      {
+        "label": "⚛️ Frontend: Start Shell",
+        "type": "shell",
+        "command": "pnpm",
+        "args": ["dev:shell"],
+        "group": "build",
+        "presentation": {
+          "echo": true,
+          "reveal": "always",
+          "focus": false,
+          "panel": "shared",
+          "showReuseMessage": true,
+          "clear": false
+        },
+        "problemMatcher": []
+      }
+    ]
+  },
+  "launch": {
+    "version": "0.2.0",
+    "configurations": [
+      {
+        "name": "🦀 Debug: API Gateway",
+        "type": "lldb",
+        "request": "launch",
+        "program": "${workspaceFolder}/apps/backend/target/debug/api-gateway",
+        "args": [],
+        "cwd": "${workspaceFolder}/apps/backend",
+        "sourceLanguages": ["rust"],
+        "preLaunchTask": "🦀 Rust: Build Backend"
+      },
+      {
+        "name": "🦀 Debug: Auth Service",
+        "type": "lldb",
+        "request": "launch",
+        "program": "${workspaceFolder}/apps/backend/target/debug/auth-service",
+        "args": [],
+        "cwd": "${workspaceFolder}/apps/backend",
+        "sourceLanguages": ["rust"],
+        "preLaunchTask": "🦀 Rust: Build Backend"
+      },
+      {
+        "name": "🧪 Debug: Rust Tests",
+        "type": "lldb",
+        "request": "launch",
+        "program": "${workspaceFolder}/apps/backend/target/debug/deps/${input:testName}",
+        "args": [],
+        "cwd": "${workspaceFolder}/apps/backend",
+        "sourceLanguages": ["rust"]
+      },
+      {
+        "name": "⚛️ Debug: React App",
+        "type": "node",
+        "request": "attach",
+        "port": 9229,
+        "restart": true,
+        "localRoot": "${workspaceFolder}/apps/frontend",
+        "remoteRoot": "${workspaceFolder}/apps/frontend"
+      }
+    ],
+    "inputs": [
+      {
+        "id": "testName",
+        "description": "Test executable name",
+        "default": "test_name",
+        "type": "promptString"
+      }
+    ]
+  }
+}

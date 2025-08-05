@@ -1,4 +1,76 @@
+# ADX Core AI - PNPM Workspace Configuration
+# Modern monorepo workspace setup following FAANG best practices
+
 packages:
-  - "micro-frontends/*"
-  - "micro-frontends/shared/*"
-  - "bff-services/*"
+  # Frontend Applications
+  - "apps/frontend/*"
+  - "apps/frontend/shell"
+
+  # Backend-for-Frontend Services (Node.js/TypeScript)
+  - "apps/bff/*"
+
+  # Shared Packages
+  - "packages/*"
+  - "packages/design-system"
+  - "packages/shared-types"
+  - "packages/shared-utils"
+
+  # Development Tools
+  - "tools/*"
+
+  # Documentation (if using Node.js tooling)
+  - "docs"
+
+# Exclude patterns
+exclude:
+  # Build outputs
+  - "**/dist"
+  - "**/build"
+  - "**/coverage"
+
+  # Dependencies
+  - "**/node_modules"
+
+  # Backend (Rust) applications
+  - "apps/backend"
+  - "apps/backend/**"
+
+  # Infrastructure
+  - "infrastructure/**"
+
+  # Temporary files
+  - "**/.DS_Store"
+  - "**/tmp"
+  - "**/temp"
+
+  # IDE files
+  - "**/.vscode"
+  - "**/.idea"
+
+  # Git
+  - "**/.git"
+
+# Workspace settings
+settings:
+  # Use strict peer dependencies
+  auto-install-peers: true
+
+  # Dedupe dependencies
+  dedupe-peer-dependents: true
+
+  # Hoist shared dependencies to root
+  hoist-pattern:
+    - "@types/*"
+    - "eslint*"
+    - "prettier*"
+    - "typescript"
+    - "vite*"
+    - "vitest*"
+    - "react"
+    - "react-dom"
+    - "@tanstack/*"
+
+  # Don't hoist these to avoid version conflicts
+  never-hoist-pattern:
+    - "@module-federation/*"
+    - "webpack*"
