@@ -14,6 +14,9 @@ packages:
   - "packages/design-system"
   - "packages/shared-types"
   - "packages/shared-utils"
+  - "packages/event-bus"
+  - "packages/global-state"
+  - "packages/monitoring"
 
   # Development Tools
   - "tools/*"
