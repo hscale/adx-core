@@ -20,6 +20,7 @@ use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use tracing::{info, instrument};
 use uuid::Uuid;
 
+mod api;
 mod auth;
 mod jwt;
 mod rbac;
@@ -29,6 +30,8 @@ mod services;
 use auth::AuthService;
 use jwt::JwtService;
 use rbac::RbacService;
+use repositories::RepositoryFactory;
+use services::{ServiceFactory, ServiceConfig};
 
 /// Application state with enterprise services
 #[derive(Clone, Debug)]
@@ -82,48 +85,46 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     info!("🚀 Starting ADX CORE Authentication Service");
 
-    // Initialize application state
-    let app_state = AppState::new().await?;
+    // Initialize database pool
+    let database_url = std::env::var("DATABASE_URL")
+        .unwrap_or_else(|_| "postgresql://localhost:5432/auth_db".to_string());
 
-    // Perform initial health check
-    app_state.health_check().await?;
+    let db_pool = sqlx::PgPool::connect(&database_url).await?;
 
-    // Build application with middleware stack
-    let app = Router::new()
-        // Health and monitoring endpoints
-        .route("/health", get(health_check))
-        .route("/metrics", get(get_metrics))
-        // Authentication endpoints (simple operations)
-        .route("/api/v1/auth/login", post(login))
-        .route("/api/v1/auth/validate", post(validate_token))
-        .route("/api/v1/auth/refresh", post(refresh_token))
-        // RBAC endpoints (mix of simple and complex operations)
-        .route("/api/v1/auth/permissions/check", post(check_permission))
-        .route("/api/v1/auth/users/:user_id/roles", get(get_user_roles))
-        .route("/api/v1/auth/roles/:role_id/assign", post(assign_role))
-        .route("/api/v1/auth/audit/permissions", post(audit_permissions))
-        .route("/api/v1/auth/review/access", post(start_access_review))
-        .route(
-            "/api/v1/auth/incident/security",
-            post(handle_security_incident),
-        )
-        // Workflow status endpoints
-        .route(
-            "/api/v1/auth/workflows/:workflow_id/status",
-            get(get_workflow_status),
-        )
-        .with_state(app_state)
-        .layer(
-            ServiceBuilder::new()
-                .layer(TraceLayer::new_for_http())
-                .layer(CorsLayer::permissive())
-                .layer(middleware::from_fn(request_id_middleware))
-                .layer(middleware::from_fn(tenant_context_middleware)),
-        );
+    // Initialize Redis client
+    let redis_url = std::env::var("REDIS_URL")
+        .unwrap_or_else(|_| "redis://localhost:6379".to_string());
+
+    let redis_client = redis::Client::open(redis_url)?;
+
+    // Initialize repository factory
+    let repository_factory = std::sync::Arc::new(RepositoryFactory::new(db_pool, redis_client));
+
+    // Initialize service configuration
+    let service_config = ServiceConfig::default();
+
+    // Initialize service factory
+    let service_factory = std::sync::Arc::new(ServiceFactory::new(
+        repository_factory,
+        service_config,
+    ));
+
+    // Create application state
+    let app_state = api::AppState::new(service_factory);
+
+    // Build application with new API router
+    let app = api::create_router(app_state);
 
     // Start server
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:8081").await?;
+    let port = std::env::var("PORT")
+        .unwrap_or_else(|_| "8081".to_string())
+        .parse::<u16>()?;
+
+    let address = format!("0.0.0.0:{}", port);
+    let listener = tokio::net::TcpListener::bind(&address).await?;
+
     info!("🔐 Auth Service listening on {}", listener.local_addr()?);
+    info!("📚 API Documentation available at http://localhost:{}/docs", port);
 
     axum::serve(listener, app).await?;
     Ok(())
