@@ -113,7 +113,7 @@ This prompt combines the remaining backend services.
 > 3.  **Required Components for API Gateway:** Implement the request routing, rate-limiting, authentication middleware, and service discovery logic.
 > 4.  **Adhere to Guidelines:** Ensure the gateway correctly routes requests to the appropriate services and applies security middleware.
 >
-> Your response should contain only the complete, functional code for both the `tenant-service` and the `api-gateway`. Do not include any other text or explanation."
+> Your response should contain only the complete, functional code for both the `tenant-service` and the `api-gateway`. Developing Docs: Please read docs for development /file /Volumes/T7Shield/Works2025/adx-core-ai/docs/development .Do not include any other text or explanation."
 
 ---
 
@@ -121,7 +121,7 @@ This prompt combines the remaining backend services.
 
 This prompt begins the frontend implementation by focusing on the core shell and the authentication micro-frontend.
 
-> **Prompt:** "You are the AI Frontend Team. Your first task is to implement the **shell** and **auth** micro-frontends based on the provided folder structure.
+> **Prompt:** "You are the AI Frontend Team. Your first task is to implement the **shell** and **auth** micro-frontends based on the provided folder structure.Developing Docs: Please read docs for development /file /Volumes/T7Shield/Works2025/adx-core-ai/docs/development .
 >
 > 1.  **Objective:** Implement all code within the `frontend/apps/shell/` and `frontend/apps/auth/` directories.
 > 2.  **Required Components for Shell:** Create the main application layout, global navigation, authentication guards, and the core `App.tsx` and `main.tsx` files.

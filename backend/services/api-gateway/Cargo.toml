@@ -1,3 +1,173 @@
-# ADX CORE - API Gateway dependencies
-# TODO: Implement API Gateway dependencies
+[package]
+name = "adx-api-gateway"
+version = "0.1.0"
+edition = "2021"
+authors = ["ADX CORE Team"]
+description = "ADX CORE API Gateway with Request Routing, Rate Limiting, and Authentication"
+license = "MIT"
+repository = "https://github.com/adx-core/adx-core-ai"
 
+[dependencies]
+# Async runtime
+tokio = { version = "1.35", features = ["full"] }
+tokio-util = "0.7"
+
+# Web framework
+axum = { version = "0.7", features = ["macros", "tower-log"] }
+tower = { version = "0.4", features = ["full"] }
+tower-http = { version = "0.5", features = ["full"] }
+hyper = { version = "1.0", features = ["full"] }
+hyper-util = { version = "0.1", features = ["full"] }
+
+# HTTP client for service proxying
+reqwest = { version = "0.11", features = ["json", "rustls-tls", "stream"] }
+
+# Load balancing and service discovery
+consul = "0.4"
+etcd-rs = "1.0"
+
+# Rate limiting
+governor = "0.6"
+nonzero_ext = "0.3"
+
+# Authentication & Security
+jsonwebtoken = "9.2"
+uuid = { version = "1.6", features = ["v4", "serde"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+serde_yaml = "0.9"
+
+# Time handling
+chrono = { version = "0.4", features = ["serde"] }
+
+# Logging & Tracing
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+tracing-opentelemetry = "0.22"
+opentelemetry = "0.21"
+opentelemetry_sdk = "0.21"
+
+# Error handling
+thiserror = "1.0"
+anyhow = "1.0"
+
+# Configuration
+config = "0.14"
+dotenvy = "0.15"
+
+# Environment
+once_cell = "1.19"
+
+# Async traits
+async-trait = "0.1"
+
+# Futures
+futures = "0.3"
+
+# Time utilities
+humantime = "2.1"
+
+# CORS
+tower-cors = "0.1"
+
+# Metrics
+metrics = "0.22"
+metrics-exporter-prometheus = "0.13"
+
+# Health checks
+axum-health-check = "0.1"
+
+# URL parsing and manipulation
+url = "2.5"
+
+# Pattern matching for routes
+regex = "1.10"
+glob = "0.3"
+
+# Circuit breaker pattern
+circuit-breaker = "0.1"
+
+# Caching
+moka = { version = "0.12", features = ["future"] }
+
+# Hashing for consistent hashing
+sha2 = "0.10"
+ring = "0.17"
+
+# Base64 encoding
+base64 = "0.21"
+
+# Compression
+flate2 = "1.0"
+
+# WebSocket support
+axum-tungstenite = "0.20"
+tungstenite = "0.21"
+
+# IP address utilities
+ipnetwork = "0.20"
+ipnet = "2.9"
+
+# DNS resolution
+trust-dns-resolver = "0.23"
+
+# SSL/TLS support
+rustls = "0.22"
+rustls-pemfile = "2.0"
+
+# Connection pooling
+deadpool = "0.10"
+
+# Retry logic
+retry = "2.0"
+backoff = "0.4"
+
+# Performance monitoring
+cpu-time = "1.0"
+sysinfo = "0.30"
+
+# String utilities
+fancy-regex = "0.11"
+
+# Data structures
+dashmap = "5.5"
+parking_lot = "0.12"
+
+# Validation
+validator = { version = "0.17", features = ["derive"] }
+
+# Random number generation
+rand = "0.8"
+
+# Secure headers
+axum-helmet = "0.1"
+
+# Request ID generation
+uuid-simd = "0.8"
+
+[dev-dependencies]
+mockall = "0.12"
+wiremock = "0.5"
+testcontainers = "0.15"
+temp-env = "0.3"
+claims = "0.7"
+serial_test = "3.0"
+criterion = { version = "0.5", features = ["html_reports"] }
+
+[features]
+default = ["consul", "prometheus"]
+consul = ["dep:consul"]
+etcd = ["dep:etcd-rs"]
+prometheus = ["metrics-exporter-prometheus"]
+jaeger = ["opentelemetry/jaeger"]
+testing = ["mockall"]
+
+[[bench]]
+name = "routing_bench"
+harness = false
+
+[[bench]]
+name = "rate_limiting_bench"
+harness = false
