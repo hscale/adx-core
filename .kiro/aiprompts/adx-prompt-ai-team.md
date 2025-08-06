@@ -113,7 +113,7 @@ This prompt combines the remaining backend services.
 > 3.  **Required Components for API Gateway:** Implement the request routing, rate-limiting, authentication middleware, and service discovery logic.
 > 4.  **Adhere to Guidelines:** Ensure the gateway correctly routes requests to the appropriate services and applies security middleware.
 >
-> Your response should contain only the complete, functional code for both the `tenant-service` and the `api-gateway`. Developing Docs: Please read docs for development /file /Volumes/T7Shield/Works2025/adx-core-ai/docs/development .Do not include any other text or explanation."
+> Your response should contain only the complete, functional code for both the `tenant-service` and the `api-gateway`. "
 
 ---
 
