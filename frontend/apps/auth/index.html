@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="ADX CORE - Authentication Portal" />
+    <meta name="theme-color" content="#3b82f6" />
+
+    <!-- Security headers -->
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <meta http-equiv="X-Frame-Options" content="SAMEORIGIN" />
+    <meta http-equiv="X-XSS-Protection" content="1; mode=block" />
+
+    <!-- Preconnect to API domains -->
+    <link rel="preconnect" href="https://api.adxcore.com" />
+    <link rel="dns-prefetch" href="https://cdn.adxcore.com" />
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- OpenGraph meta tags -->
+    <meta property="og:title" content="ADX CORE - Sign In" />
+    <meta property="og:description" content="Sign in to your ADX CORE workspace" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://auth.adxcore.com" />
+    <meta property="og:image" content="/og-image.png" />
+
+    <title>ADX CORE - Authentication</title>
+
+    <!-- Critical CSS for preventing FOUC -->
+    <style>
+      /* Critical CSS to prevent flash of unstyled content */
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+          'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        background-color: #f9fafb;
+        min-height: 100vh;
+      }
+
+      #root {
+        min-height: 100vh;
+      }
+
+      /* Loading screen styles */
+      .loading-screen {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: #f9fafb;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+      }
+
+      .loading-logo {
+        width: 48px;
+        height: 48px;
+        background-color: #3b82f6;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 16px;
+      }
+
+      .loading-logo-text {
+        color: white;
+        font-weight: bold;
+        font-size: 18px;
+      }
+
+      .loading-spinner {
+        width: 24px;
+        height: 24px;
+        border: 2px solid #e5e7eb;
+        border-top: 2px solid #3b82f6;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-bottom: 12px;
+      }
+
+      .loading-text {
+        color: #6b7280;
+        font-size: 14px;
+        text-align: center;
+      }
+
+      @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+
+      /* Auth-specific styles */
+      .auth-container {
+        min-height: 100vh;
+        background-color: #f9fafb;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 48px 24px;
+      }
+
+      .auth-card {
+        max-width: 400px;
+        margin: 0 auto;
+        background-color: white;
+        padding: 32px;
+        border-radius: 8px;
+        box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.1), 0 1px 2px 0 rgba(0, 0, 0, 0.06);
+      }
+
+      /* Hide loading screen when app is ready */
+      .app-ready .loading-screen {
+        display: none;
+      }
+
+      /* Mobile optimizations */
+      @media (max-width: 640px) {
+        .auth-container {
+          padding: 24px 16px;
+        }
+
+        .auth-card {
+          padding: 24px;
+        }
+
+        input {
+          font-size: 16px; /* Prevent iOS zoom */
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <!-- Loading screen shown while auth app initializes -->
+      <div class="loading-screen" id="loading-screen">
+        <div class="loading-logo">
+          <span class="loading-logo-text">ADX</span>
+        </div>
+        <div class="loading-spinner"></div>
+        <div class="loading-text">
+          Loading authentication...
+        </div>
+      </div>
+    </div>
+
+    <!-- Application scripts -->
+    <script type="module" src="/src/main.tsx"></script>
+
+    <!-- Hide loading screen when React app starts -->
+    <script>
+      // Hide loading screen when DOM is ready and React starts
+      document.addEventListener('DOMContentLoaded', function() {
+        // Keep loading screen for a minimum time to avoid flash
+        setTimeout(function() {
+          const loadingScreen = document.getElementById('loading-screen');
+          if (loadingScreen) {
+            loadingScreen.style.opacity = '0';
+            loadingScreen.style.transition = 'opacity 0.3s ease-out';
+            setTimeout(function() {
+              loadingScreen.style.display = 'none';
+            }, 300);
+          }
+        }, 800);
+      });
+
+      // Global error handler for auth app
+      window.addEventListener('error', function(event) {
+        console.error('Auth app error:', event.error);
+
+        // Show user-friendly error message for critical auth errors
+        if (event.error && event.error.message) {
+          const errorMessage = event.error.message.toLowerCase();
+          if (errorMessage.includes('chunk') || errorMessage.includes('loading')) {
+            // Module loading error - suggest refresh
+            if (confirm('There was a problem loading the authentication system. Would you like to refresh the page?')) {
+              window.location.reload();
+            }
+          }
+        }
+      });
+
+      // Unhandled promise rejection handler
+      window.addEventListener('unhandledrejection', function(event) {
+        console.error('Auth app unhandled promise rejection:', event.reason);
+      });
+
+      // Message handling for Module Federation communication
+      window.addEventListener('message', function(event) {
+        // Handle messages from parent shell application
+        if (event.data && event.data.type) {
+          switch (event.data.type) {
+            case 'AUTH_REQUIRED':
+              // Parent is requesting authentication
+              console.log('Authentication requested by parent application');
+              break;
+            case 'THEME_CHANGED':
+              // Handle theme changes from parent
+              if (event.data.theme) {
+                document.documentElement.setAttribute('data-theme', event.data.theme);
+              }
+              break;
+          }
+        }
+      });
+
+      // Performance monitoring for auth app
+      window.addEventListener('load', function() {
+        // Mark app as ready
+        document.body.classList.add('app-ready');
+
+        // Log auth app performance in development
+        if (window.location.hostname === 'localhost') {
+          setTimeout(function() {
+            const navigation = performance.getEntriesByType('navigation')[0];
+            console.log('Auth app performance:', {
+              loadTime: navigation.loadEventEnd - navigation.loadEventStart,
+              domContentLoaded: navigation.domContentLoadedEventEnd - navigation.domContentLoadedEventStart,
+              networkTime: navigation.responseEnd - navigation.requestStart,
+            });
+          }, 0);
+        }
+      });
+
+      // Security: Clear sensitive data on page unload
+      window.addEventListener('beforeunload', function() {
+        // Clear any sensitive data from memory/storage if needed
+        // This is particularly important for authentication data
+        try {
+          // Clear session storage
+          sessionStorage.removeItem('temp-auth-data');
+
+          // Clear any temporary form data
+          const forms = document.querySelectorAll('form');
+          forms.forEach(function(form) {
+            if (form.classList.contains('auth-form')) {
+              form.reset();
+            }
+          });
+        } catch (error) {
+          console.warn('Error clearing auth data on unload:', error);
+        }
+      });
+    </script>
+  </body>
+</html>

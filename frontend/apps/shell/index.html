@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="ADX CORE - Enterprise workflow automation platform" />
+    <meta name="theme-color" content="#3b82f6" />
+
+    <!-- Security headers -->
+    <meta http-equiv="X-Content-Type-Options" content="nosniff" />
+    <meta http-equiv="X-Frame-Options" content="DENY" />
+    <meta http-equiv="X-XSS-Protection" content="1; mode=block" />
+
+    <!-- Preconnect to API and CDN domains -->
+    <link rel="preconnect" href="https://api.adxcore.com" />
+    <link rel="dns-prefetch" href="https://cdn.adxcore.com" />
+
+    <!-- Favicon -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- Manifest for PWA -->
+    <link rel="manifest" href="/manifest.json" />
+
+    <!-- OpenGraph meta tags -->
+    <meta property="og:title" content="ADX CORE - Workflow Automation Platform" />
+    <meta property="og:description" content="Enterprise-grade workflow automation and orchestration platform" />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://app.adxcore.com" />
+    <meta property="og:image" content="/og-image.png" />
+
+    <!-- Twitter Card meta tags -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="ADX CORE - Workflow Automation Platform" />
+    <meta name="twitter:description" content="Enterprise-grade workflow automation and orchestration platform" />
+    <meta name="twitter:image" content="/twitter-image.png" />
+
+    <title>ADX CORE - Workflow Automation Platform</title>
+
+    <!-- Critical CSS for preventing FOUC -->
+    <style>
+      /* Critical CSS to prevent flash of unstyled content */
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', 'Oxygen',
+          'Ubuntu', 'Cantarell', 'Fira Sans', 'Droid Sans', 'Helvetica Neue',
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        background-color: #f9fafb;
+      }
+
+      #root {
+        min-height: 100vh;
+      }
+
+      /* Loading screen styles */
+      .loading-screen {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background-color: #f9fafb;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        z-index: 9999;
+      }
+
+      .loading-logo {
+        width: 48px;
+        height: 48px;
+        background-color: #3b82f6;
+        border-radius: 8px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        margin-bottom: 16px;
+      }
+
+      .loading-logo-text {
+        color: white;
+        font-weight: bold;
+        font-size: 18px;
+      }
+
+      .loading-spinner {
+        width: 32px;
+        height: 32px;
+        border: 2px solid #e5e7eb;
+        border-top: 2px solid #3b82f6;
+        border-radius: 50%;
+        animation: spin 1s linear infinite;
+        margin-bottom: 16px;
+      }
+
+      .loading-text {
+        color: #6b7280;
+        font-size: 14px;
+        text-align: center;
+      }
+
+      @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+      }
+
+      /* Hide loading screen when app is ready */
+      .app-ready .loading-screen {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root">
+      <!-- Loading screen shown while app initializes -->
+      <div class="loading-screen" id="loading-screen">
+        <div class="loading-logo">
+          <span class="loading-logo-text">ADX</span>
+        </div>
+        <div class="loading-spinner"></div>
+        <div class="loading-text">
+          Initializing ADX CORE...
+        </div>
+      </div>
+    </div>
+
+    <!-- Application scripts -->
+    <script type="module" src="/src/main.tsx"></script>
+
+    <!-- Hide loading screen when React app starts -->
+    <script>
+      // Hide loading screen when DOM is ready and React starts
+      document.addEventListener('DOMContentLoaded', function() {
+        // Keep loading screen for a minimum time to avoid flash
+        setTimeout(function() {
+          const loadingScreen = document.getElementById('loading-screen');
+          if (loadingScreen) {
+            loadingScreen.style.opacity = '0';
+            loadingScreen.style.transition = 'opacity 0.3s ease-out';
+            setTimeout(function() {
+              loadingScreen.style.display = 'none';
+            }, 300);
+          }
+        }, 1000);
+      });
+
+      // Global error handler
+      window.addEventListener('error', function(event) {
+        console.error('Global error:', event.error);
+        // In production, you might want to send this to an error reporting service
+      });
+
+      // Unhandled promise rejection handler
+      window.addEventListener('unhandledrejection', function(event) {
+        console.error('Unhandled promise rejection:', event.reason);
+        // In production, you might want to send this to an error reporting service
+      });
+
+      // Performance monitoring
+      window.addEventListener('load', function() {
+        // Mark app as ready
+        document.body.classList.add('app-ready');
+
+        // Log performance metrics in development
+        if (window.location.hostname === 'localhost') {
+          setTimeout(function() {
+            const navigation = performance.getEntriesByType('navigation')[0];
+            console.log('Performance metrics:', {
+              loadTime: navigation.loadEventEnd - navigation.loadEventStart,
+              domContentLoaded: navigation.domContentLoadedEventEnd - navigation.domContentLoadedEventStart,
+              networkTime: navigation.responseEnd - navigation.requestStart,
+            });
+          }, 0);
+        }
+      });
+    </script>
+
+    <!-- Service Worker registration (production only) -->
+    <script>
+      if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+        window.addEventListener('load', function() {
+          navigator.serviceWorker.register('/sw.js')
+            .then(function(registration) {
+              console.log('SW registered: ', registration);
+            })
+            .catch(function(registrationError) {
+              console.log('SW registration failed: ', registrationError);
+            });
+        });
+      }
+    </script>
+  </body>
+</html>

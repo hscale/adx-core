@@ -136,7 +136,7 @@ This prompt begins the frontend implementation by focusing on the core shell and
 
 This prompt completes the frontend development by implementing the remaining micro-frontends.
 
-> **Prompt:** "You have successfully implemented the shell and authentication micro-frontends. Your next task is to implement the **workflow**, **file**, and **tenant** micro-frontends.
+> **Prompt:** "You have successfully implemented the shell and authentication micro-frontends. Your next task is to implement the **workflow**, **file**, and **tenant** micro-frontends.Developing Docs: Please read docs for development /file /Volumes/T7Shield/Works2025/adx-core-ai/docs/development .
 >
 > 1.  **Objective:** Implement all code within the `frontend/apps/workflow/`, `frontend/apps/file/`, and `frontend/apps/tenant/` directories.
 > 2.  **Required Components for Workflow:** Build the UI for workflow listing, execution viewing, and template management, including the corresponding hooks and API services.
@@ -151,7 +151,7 @@ This prompt completes the frontend development by implementing the remaining mic
 
 This prompt addresses the common libraries used by all services and micro-frontends.
 
-> **Prompt:** "You have implemented all the micro-services and micro-frontends. Your final coding task is to implement the **shared libraries** for both the backend and frontend.
+> **Prompt:** "You have implemented all the micro-services and micro-frontends. Your final coding task is to implement the **shared libraries** for both the backend and frontend.Developing Docs: Please read docs for development /file /Volumes/T7Shield/Works2025/adx-core-ai/docs/development .
 >
 > 1.  **Objective:** Implement all code within the `shared/` directory for both the backend and frontend.
 > 2.  **Required Components for Backend:** Create the code for common types, Temporal utilities, database utilities, authentication utilities, and configuration management.

@@ -1,0 +1,324 @@
+@import 'tailwindcss/base';
+@import 'tailwindcss/components';
+@import 'tailwindcss/utilities';
+
+/**
+ * ADX CORE - Shell Application Styles
+ * Global CSS for the shell application with Tailwind CSS integration
+ */
+
+/* CSS Variables for theming */
+:root {
+  --color-primary: 59 130 246; /* blue-500 */
+  --color-primary-foreground: 255 255 255;
+  --color-secondary: 100 116 139; /* slate-500 */
+  --color-secondary-foreground: 255 255 255;
+  --color-destructive: 239 68 68; /* red-500 */
+  --color-destructive-foreground: 255 255 255;
+  --color-muted: 248 250 252; /* slate-50 */
+  --color-muted-foreground: 100 116 139; /* slate-500 */
+  --color-accent: 248 250 252; /* slate-50 */
+  --color-accent-foreground: 15 23 42; /* slate-900 */
+  --color-popover: 255 255 255;
+  --color-popover-foreground: 15 23 42; /* slate-900 */
+  --color-card: 255 255 255;
+  --color-card-foreground: 15 23 42; /* slate-900 */
+  --color-border: 226 232 240; /* slate-200 */
+  --color-input: 226 232 240; /* slate-200 */
+  --color-ring: 59 130 246; /* blue-500 */
+  --radius: 0.5rem;
+}
+
+.dark {
+  --color-primary: 59 130 246; /* blue-500 */
+  --color-primary-foreground: 255 255 255;
+  --color-secondary: 51 65 85; /* slate-700 */
+  --color-secondary-foreground: 255 255 255;
+  --color-destructive: 239 68 68; /* red-500 */
+  --color-destructive-foreground: 255 255 255;
+  --color-muted: 2 6 23; /* slate-950 */
+  --color-muted-foreground: 148 163 184; /* slate-400 */
+  --color-accent: 2 6 23; /* slate-950 */
+  --color-accent-foreground: 248 250 252; /* slate-50 */
+  --color-popover: 2 6 23; /* slate-950 */
+  --color-popover-foreground: 248 250 252; /* slate-50 */
+  --color-card: 2 6 23; /* slate-950 */
+  --color-card-foreground: 248 250 252; /* slate-50 */
+  --color-border: 51 65 85; /* slate-700 */
+  --color-input: 51 65 85; /* slate-700 */
+  --color-ring: 59 130 246; /* blue-500 */
+}
+
+/* Base styles */
+* {
+  border-color: rgb(var(--color-border));
+}
+
+body {
+  @apply bg-background text-foreground;
+  font-feature-settings: "rlig" 1, "calt" 1;
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
+  @apply bg-gray-100;
+}
+
+::-webkit-scrollbar-thumb {
+  @apply bg-gray-300 rounded;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  @apply bg-gray-400;
+}
+
+/* Focus styles for accessibility */
+.focus-visible:focus {
+  @apply outline-none ring-2 ring-blue-500 ring-offset-2;
+}
+
+/* Animations */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+@keyframes bounce {
+  0%, 100% {
+    transform: translateY(-25%);
+    animation-timing-function: cubic-bezier(0.8, 0, 1, 1);
+  }
+  50% {
+    transform: none;
+    animation-timing-function: cubic-bezier(0, 0, 0.2, 1);
+  }
+}
+
+/* Utility classes */
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+.animate-pulse {
+  animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.animate-bounce {
+  animation: bounce 1s infinite;
+}
+
+/* Custom component styles */
+.sidebar-transition {
+  transition: transform 0.3s ease-in-out;
+}
+
+.fade-in {
+  animation: fadeIn 0.3s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Layout utilities */
+.safe-area-inset {
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
+}
+
+/* Print styles */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    @apply text-black bg-white;
+  }
+}
+
+/* High contrast mode support */
+@media (prefers-contrast: high) {
+  :root {
+    --color-border: 0 0 0;
+    --color-ring: 0 0 0;
+  }
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Mobile-specific styles */
+@media (max-width: 768px) {
+  .mobile-optimized {
+    font-size: 16px; /* Prevent iOS zoom on input focus */
+  }
+}
+
+/* Loading states */
+.loading-shimmer {
+  background: linear-gradient(90deg, #f0f0f0 25%, #e0e0e0 50%, #f0f0f0 75%);
+  background-size: 200% 100%;
+  animation: shimmer 2s infinite;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+/* Enterprise theme customizations */
+.enterprise-theme {
+  --color-primary: 30 64 175; /* blue-800 */
+  --color-accent: 241 245 249; /* slate-100 */
+}
+
+/* Micro-frontend container styles */
+.microfrontend-container {
+  @apply w-full h-full;
+  min-height: inherit;
+}
+
+.microfrontend-loading {
+  @apply flex items-center justify-center min-h-[400px];
+}
+
+/* Toast notification styles */
+.toast-enter {
+  opacity: 0;
+  transform: translateX(100%);
+}
+
+.toast-enter-active {
+  opacity: 1;
+  transform: translateX(0);
+  transition: opacity 300ms, transform 300ms;
+}
+
+.toast-exit {
+  opacity: 1;
+  transform: translateX(0);
+}
+
+.toast-exit-active {
+  opacity: 0;
+  transform: translateX(100%);
+  transition: opacity 300ms, transform 300ms;
+}
+
+/* Error boundary styles */
+.error-boundary {
+  @apply min-h-screen flex items-center justify-center bg-gray-50;
+}
+
+.error-content {
+  @apply text-center max-w-md mx-auto px-4;
+}
+
+/* Accessibility improvements */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Focus trap for modals */
+.focus-trap {
+  @apply outline-none;
+}
+
+/* Custom form styles */
+.form-field {
+  @apply space-y-2;
+}
+
+.form-label {
+  @apply text-sm font-medium text-gray-700;
+}
+
+.form-input {
+  @apply w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500;
+}
+
+.form-error {
+  @apply text-sm text-red-600;
+}
+
+.form-help {
+  @apply text-sm text-gray-500;
+}
+
+/* Status indicators */
+.status-online {
+  @apply bg-green-500;
+}
+
+.status-offline {
+  @apply bg-gray-400;
+}
+
+.status-busy {
+  @apply bg-yellow-500;
+}
+
+.status-away {
+  @apply bg-orange-500;
+}
+
+/* Workflow status colors */
+.workflow-pending {
+  @apply bg-yellow-100 text-yellow-800 border-yellow-200;
+}
+
+.workflow-running {
+  @apply bg-blue-100 text-blue-800 border-blue-200;
+}
+
+.workflow-completed {
+  @apply bg-green-100 text-green-800 border-green-200;
+}
+
+.workflow-failed {
+  @apply bg-red-100 text-red-800 border-red-200;
+}
+
+.workflow-cancelled {
+  @apply bg-gray-100 text-gray-800 border-gray-200;
+}

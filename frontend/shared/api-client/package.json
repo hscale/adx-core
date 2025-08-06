@@ -1,4 +1,59 @@
 {
-  "_comment": "ADX CORE - API client dependencies",
-  "_todo": "Implement API client dependencies"
+  "name": "@adx-core/api-client",
+  "version": "1.0.0",
+  "description": "ADX CORE - Type-safe API Client Library",
+  "type": "module",
+  "main": "dist/index.js",
+  "module": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "import": "./dist/index.js",
+      "types": "./dist/index.d.ts"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "vite build && tsc --emitDeclarationOnly",
+    "dev": "vite build --watch",
+    "type-check": "tsc --noEmit",
+    "lint": "eslint src --ext .ts,.tsx",
+    "lint:fix": "eslint src --ext .ts,.tsx --fix",
+    "test": "vitest",
+    "test:coverage": "vitest --coverage",
+    "generate-types": "openapi-typescript ../../../backend/docs/api/openapi.yaml -o src/types/api.generated.ts"
+  },
+  "dependencies": {
+    "axios": "^1.6.2",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.4",
+    "@typescript-eslint/eslint-plugin": "^6.14.0",
+    "@typescript-eslint/parser": "^6.14.0",
+    "@vitest/coverage-v8": "^1.0.4",
+    "eslint": "^8.55.0",
+    "openapi-typescript": "^6.7.1",
+    "typescript": "^5.2.2",
+    "vite": "^5.0.8",
+    "vite-plugin-dts": "^3.6.4",
+    "vitest": "^1.0.4"
+  },
+  "keywords": [
+    "api-client",
+    "typescript",
+    "axios",
+    "enterprise",
+    "multi-tenant",
+    "adx-core"
+  ],
+  "author": "ADX CORE Team",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/adx-core/adx-core-ai.git",
+    "directory": "frontend/shared/api-client"
+  }
 }
