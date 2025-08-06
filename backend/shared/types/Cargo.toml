@@ -1,3 +1,54 @@
-# ADX CORE - Shared types dependencies
-# TODO: Implement Shared types dependencies
+[package]
+name = "adx-shared-types"
+version = "0.1.0"
+edition = "2021"
+authors = ["ADX CORE Team <team@adx-core.com>"]
+description = "ADX CORE - Shared type definitions and DTOs for backend services"
+license = "MIT"
+repository = "https://github.com/adx-core/adx-core-ai"
+keywords = ["types", "dto", "shared", "adx-core", "temporal"]
+categories = ["data-structures", "web-programming"]
 
+[dependencies]
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Time and Date
+chrono = { version = "0.4", features = ["serde"] }
+
+# UUID support
+uuid = { version = "1.0", features = ["v4", "serde"] }
+
+# Validation
+validator = { version = "0.17", features = ["derive"] }
+
+# Error handling
+thiserror = "1.0"
+
+# Async traits
+async-trait = "0.1"
+
+# Optional dependencies for database integration
+sqlx = { version = "0.7", optional = true, features = [
+    "postgres",
+    "uuid",
+    "chrono",
+] }
+
+# Optional dependencies for Temporal integration
+temporal-sdk = { version = "0.3", optional = true }
+
+[features]
+default = []
+database = ["sqlx"]
+temporal = ["temporal-sdk"]
+full = ["database", "temporal"]
+
+[dev-dependencies]
+tokio = { version = "1.0", features = ["macros", "rt-multi-thread"] }
+serde_test = "1.0"
+
+[lib]
+name = "adx_shared_types"
+path = "src/lib.rs"

@@ -1,3 +1,82 @@
-# ADX CORE - Database utilities dependencies
-# TODO: Implement Database utilities dependencies
+[package]
+name = "adx-shared-database"
+version = "0.1.0"
+edition = "2021"
+authors = ["ADX CORE Team <team@adx-core.com>"]
+description = "ADX CORE - Shared database utilities and patterns"
+license = "MIT"
+repository = "https://github.com/adx-core/adx-core-ai"
+keywords = ["database", "postgresql", "migration", "tenant", "adx-core"]
+categories = ["database", "web-programming"]
 
+[dependencies]
+# Shared types
+adx-shared-types = { path = "../types", features = ["database"] }
+
+# Database
+sqlx = { version = "0.7", features = [
+    "runtime-tokio-rustls",
+    "postgres",
+    "uuid",
+    "chrono",
+    "json",
+    "migrate",
+] }
+
+# Connection pooling
+deadpool-postgres = "0.11"
+tokio-postgres = "0.7"
+
+# Async runtime
+tokio = { version = "1.35", features = ["full"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Time and Date
+chrono = { version = "0.4", features = ["serde"] }
+
+# UUID support
+uuid = { version = "1.0", features = ["v4", "serde"] }
+
+# Error handling
+thiserror = "1.0"
+anyhow = "1.0"
+
+# Async traits
+async-trait = "0.1"
+
+# Logging
+tracing = "0.1"
+
+# Configuration
+config = "0.14"
+dotenvy = "0.15"
+
+# URL parsing
+url = "2.5"
+
+# Futures utilities
+futures = "0.3"
+
+# Metrics
+metrics = "0.22"
+
+# Migration utilities
+refinery = { version = "0.8", features = ["postgres"] }
+
+[dev-dependencies]
+tokio-test = "0.4"
+testcontainers = "0.15"
+tempfile = "3.0"
+
+[features]
+default = []
+migrations = ["refinery"]
+metrics = ["metrics"]
+testing = ["testcontainers"]
+
+[lib]
+name = "adx_shared_database"
+path = "src/lib.rs"

@@ -1,3 +1,75 @@
-# ADX CORE - Temporal utilities dependencies
-# TODO: Implement Temporal utilities dependencies
+[package]
+name = "adx-shared-temporal"
+version = "0.1.0"
+edition = "2021"
+authors = ["ADX CORE Team <team@adx-core.com>"]
+description = "ADX CORE - Shared Temporal workflow utilities and patterns"
+license = "MIT"
+repository = "https://github.com/adx-core/adx-core-ai"
+keywords = ["temporal", "workflow", "orchestration", "adx-core"]
+categories = ["web-programming", "asynchronous"]
 
+[dependencies]
+# Shared types
+adx-shared-types = { path = "../types", features = ["temporal"] }
+
+# Temporal SDK
+temporal-sdk = "0.3"
+temporal-sdk-core = "0.3"
+
+# Async runtime
+tokio = { version = "1.35", features = ["full"] }
+
+# Serialization
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+
+# Time and Date
+chrono = { version = "0.4", features = ["serde"] }
+
+# UUID support
+uuid = { version = "1.0", features = ["v4", "serde"] }
+
+# Error handling
+thiserror = "1.0"
+anyhow = "1.0"
+
+# Async traits
+async-trait = "0.1"
+
+# Futures utilities
+futures = "0.3"
+
+# Logging
+tracing = "0.1"
+
+# Configuration
+config = "0.14"
+dotenvy = "0.15"
+
+# URL parsing
+url = "2.5"
+
+# Metrics
+metrics = "0.22"
+
+# Base64 encoding (for workflow data)
+base64 = "0.21"
+
+# Compression (for large workflow payloads)
+flate2 = "1.0"
+
+[dev-dependencies]
+tokio-test = "0.4"
+mockall = "0.12"
+tempfile = "3.0"
+
+[features]
+default = []
+compression = ["flate2"]
+metrics = ["metrics"]
+testing = ["mockall"]
+
+[lib]
+name = "adx_shared_temporal"
+path = "src/lib.rs"

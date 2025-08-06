@@ -1,633 +1,634 @@
-//! ADX CORE - File Management Types
-//!
-//! This module contains all shared types related to file management,
-//! metadata, storage, and processing within the ADX system.
+//! File management and storage types
 
-use chrono::{DateTime, Utc};
+use crate::{common::AdxError, EntityId, Timestamp};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use uuid::Uuid;
 use validator::Validate;
 
-/// File metadata stored in the database
-#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+/// File metadata entity
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct FileMetadata {
     /// Unique file identifier
-    pub id: Uuid,
-
-    /// Tenant this file belongs to
-    pub tenant_id: Uuid,
-
-    /// User who uploaded the file
-    pub uploaded_by: Uuid,
-
-    /// Original filename as provided by user
-    pub original_name: String,
-
-    /// Sanitized filename used for storage
-    pub storage_name: String,
-
-    /// File storage path/key
-    pub storage_path: String,
-
-    /// Storage provider used (local, s3, etc.)
-    pub storage_provider: StorageProvider,
-
-    /// File size in bytes
-    pub size: i64,
-
-    /// MIME type of the file
-    pub mime_type: String,
-
-    /// File extension (without dot)
+    pub id: EntityId,
+    /// Tenant ID this file belongs to
+    pub tenant_id: EntityId,
+    /// User ID who uploaded the file
+    pub uploaded_by: EntityId,
+    /// Original filename
+    pub filename: String,
+    /// File extension
     pub extension: Option<String>,
-
-    /// SHA-256 hash of file content
-    pub content_hash: String,
-
-    /// Current processing status
+    /// MIME type
+    pub mime_type: String,
+    /// File size in bytes
+    pub size_bytes: u64,
+    /// File hash (SHA-256)
+    pub hash: String,
+    /// Storage path or key
+    pub storage_path: String,
+    /// Storage provider used
+    pub storage_provider: StorageProvider,
+    /// File status
     pub status: FileStatus,
-
-    /// File access visibility
+    /// File visibility
     pub visibility: FileVisibility,
-
-    /// Additional metadata as key-value pairs
-    pub metadata: HashMap<String, serde_json::Value>,
-
-    /// File tags for organization
+    /// File tags
     pub tags: Vec<String>,
-
-    /// When the file was uploaded
-    pub created_at: DateTime<Utc>,
-
-    /// When the metadata was last updated
-    pub updated_at: DateTime<Utc>,
-
-    /// When the file expires (optional)
-    pub expires_at: Option<DateTime<Utc>>,
-
-    /// Version number for optimistic locking
-    pub version: i32,
+    /// File description
+    pub description: Option<String>,
+    /// Parent folder ID
+    pub folder_id: Option<EntityId>,
+    /// Download count
+    pub download_count: u64,
+    /// Last download timestamp
+    pub last_downloaded_at: Option<Timestamp>,
+    /// Virus scan result
+    pub virus_scan_result: Option<VirusScanResult>,
+    /// File metadata extracted from content
+    pub extracted_metadata: Option<serde_json::Value>,
+    /// File creation timestamp
+    pub created_at: Timestamp,
+    /// Last update timestamp
+    pub updated_at: Timestamp,
+    /// File deletion timestamp (soft delete)
+    pub deleted_at: Option<Timestamp>,
 }
 
-/// File upload request structure
+/// File upload request
 #[derive(Debug, Clone, Serialize, Deserialize, Validate)]
 pub struct FileUploadRequest {
     /// Original filename
     #[validate(length(min = 1, max = 255))]
     pub filename: String,
-
-    /// File size in bytes
-    #[validate(range(min = 1, max = 5368709120))] // 5GB max
-    pub size: i64,
-
     /// MIME type
-    #[validate(length(min = 1, max = 255))]
     pub mime_type: String,
-
-    /// File visibility setting
-    pub visibility: FileVisibility,
-
-    /// Additional metadata
-    pub metadata: Option<HashMap<String, serde_json::Value>>,
-
+    /// File size in bytes
+    #[validate(range(min = 1, max = 1073741824))] // 1GB max
+    pub size_bytes: u64,
+    /// File visibility
+    pub visibility: Option<FileVisibility>,
+    /// File description
+    #[validate(length(max = 1000))]
+    pub description: Option<String>,
     /// File tags
-    pub tags: Vec<String>,
-
-    /// Expiration time (optional)
-    pub expires_at: Option<DateTime<Utc>>,
+    pub tags: Option<Vec<String>>,
+    /// Parent folder ID
+    pub folder_id: Option<EntityId>,
 }
 
-/// File update request structure
+/// File update request
 #[derive(Debug, Clone, Serialize, Deserialize, Validate)]
 pub struct FileUpdateRequest {
-    /// New filename (optional)
+    /// New filename
     #[validate(length(min = 1, max = 255))]
     pub filename: Option<String>,
-
-    /// New visibility setting (optional)
+    /// File visibility
     pub visibility: Option<FileVisibility>,
-
-    /// Updated metadata (replaces existing)
-    pub metadata: Option<HashMap<String, serde_json::Value>>,
-
-    /// Updated tags (replaces existing)
+    /// File description
+    #[validate(length(max = 1000))]
+    pub description: Option<String>,
+    /// File tags
     pub tags: Option<Vec<String>>,
-
-    /// New expiration time (optional)
-    pub expires_at: Option<DateTime<Utc>>,
-
-    /// Version for optimistic locking
-    pub version: i32,
-}
-
-/// File processing status
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-pub enum FileStatus {
-    /// File is being uploaded
-    Uploading,
-
-    /// File upload completed, awaiting processing
-    Pending,
-
-    /// File is being processed (virus scan, thumbnails, etc.)
-    Processing,
-
-    /// File is ready for use
-    Ready,
-
-    /// File processing failed
-    Failed,
-
-    /// File has been archived
-    Archived,
-
-    /// File has been deleted (soft delete)
-    Deleted,
-}
-
-impl Default for FileStatus {
-    fn default() -> Self {
-        Self::Pending
-    }
-}
-
-/// File visibility/access control
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
-pub enum FileVisibility {
-    /// Only accessible by owner
-    Private,
-
-    /// Accessible by tenant members
-    Tenant,
-
-    /// Publicly accessible (with token)
-    Public,
-
-    /// Shared with specific users
-    Shared,
-}
-
-impl Default for FileVisibility {
-    fn default() -> Self {
-        Self::Private
-    }
+    /// Parent folder ID
+    pub folder_id: Option<EntityId>,
 }
 
 /// Storage provider enumeration
-#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "lowercase")]
 pub enum StorageProvider {
     /// Local filesystem storage
     Local,
-
-    /// Amazon S3 storage
+    /// Amazon S3
     S3,
-
     /// Google Cloud Storage
     Gcs,
-
     /// Azure Blob Storage
     Azure,
+    /// MinIO (S3-compatible)
+    Minio,
 }
 
-impl Default for StorageProvider {
+/// File status enumeration
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum FileStatus {
+    /// File is being uploaded
+    Uploading,
+    /// File upload is complete and being processed
+    Processing,
+    /// File is available for use
+    Available,
+    /// File processing failed
+    Failed,
+    /// File is being archived
+    Archiving,
+    /// File is archived
+    Archived,
+    /// File is marked for deletion
+    PendingDeletion,
+}
+
+/// File visibility settings
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum FileVisibility {
+    /// File is private to the user
+    Private,
+    /// File is shared within the tenant
+    Tenant,
+    /// File is publicly accessible
+    Public,
+    /// File is shared with specific users
+    Shared,
+}
+
+/// Virus scan result
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct VirusScanResult {
+    /// Whether the file is clean
+    pub is_clean: bool,
+    /// Scanner used
+    pub scanner: String,
+    /// Scan timestamp
+    pub scanned_at: Timestamp,
+    /// Threats found (if any)
+    pub threats: Vec<String>,
+    /// Scan details
+    pub details: Option<serde_json::Value>,
+}
+
+/// File folder entity
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FileFolder {
+    /// Unique folder identifier
+    pub id: EntityId,
+    /// Tenant ID this folder belongs to
+    pub tenant_id: EntityId,
+    /// User ID who created the folder
+    pub created_by: EntityId,
+    /// Folder name
+    pub name: String,
+    /// Folder description
+    pub description: Option<String>,
+    /// Parent folder ID (None for root folders)
+    pub parent_id: Option<EntityId>,
+    /// Folder path (e.g., "/Documents/Projects")
+    pub path: String,
+    /// Folder visibility
+    pub visibility: FileVisibility,
+    /// Folder creation timestamp
+    pub created_at: Timestamp,
+    /// Last update timestamp
+    pub updated_at: Timestamp,
+    /// Folder deletion timestamp (soft delete)
+    pub deleted_at: Option<Timestamp>,
+}
+
+/// Folder creation request
+#[derive(Debug, Clone, Serialize, Deserialize, Validate)]
+pub struct CreateFolderRequest {
+    /// Folder name
+    #[validate(length(min = 1, max = 100))]
+    pub name: String,
+    /// Folder description
+    #[validate(length(max = 500))]
+    pub description: Option<String>,
+    /// Parent folder ID
+    pub parent_id: Option<EntityId>,
+    /// Folder visibility
+    pub visibility: Option<FileVisibility>,
+}
+
+/// File share entity
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FileShare {
+    /// Unique share identifier
+    pub id: EntityId,
+    /// File ID being shared
+    pub file_id: EntityId,
+    /// Tenant ID
+    pub tenant_id: EntityId,
+    /// User who created the share
+    pub shared_by: EntityId,
+    /// User the file is shared with (if specific user)
+    pub shared_with: Option<EntityId>,
+    /// Share token for public links
+    pub share_token: Option<String>,
+    /// Share permissions
+    pub permissions: SharePermissions,
+    /// Share expiration
+    pub expires_at: Option<Timestamp>,
+    /// Whether the share requires a password
+    pub password_protected: bool,
+    /// Share creation timestamp
+    pub created_at: Timestamp,
+    /// Last access timestamp
+    pub last_accessed_at: Option<Timestamp>,
+    /// Access count
+    pub access_count: u64,
+}
+
+/// Share permissions
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct SharePermissions {
+    /// Can view/download the file
+    pub can_view: bool,
+    /// Can edit the file metadata
+    pub can_edit: bool,
+    /// Can delete the file
+    pub can_delete: bool,
+    /// Can share the file with others
+    pub can_share: bool,
+}
+
+impl Default for SharePermissions {
     fn default() -> Self {
-        Self::Local
+        Self {
+            can_view: true,
+            can_edit: false,
+            can_delete: false,
+            can_share: false,
+        }
     }
 }
 
-/// File download information
+/// File share creation request
+#[derive(Debug, Clone, Serialize, Deserialize, Validate)]
+pub struct CreateFileShareRequest {
+    /// File ID to share
+    pub file_id: EntityId,
+    /// User to share with (optional for public shares)
+    pub shared_with: Option<EntityId>,
+    /// Share permissions
+    pub permissions: Option<SharePermissions>,
+    /// Share expiration
+    pub expires_at: Option<Timestamp>,
+    /// Whether the share requires a password
+    pub password_protected: Option<bool>,
+    /// Password for protected shares
+    #[validate(length(min = 6, max = 128))]
+    pub password: Option<String>,
+}
+
+/// File download request
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FileDownloadInfo {
+pub struct FileDownloadRequest {
+    /// File ID to download
+    pub file_id: EntityId,
+    /// Share token (for shared files)
+    pub share_token: Option<String>,
+    /// Password (for password-protected shares)
+    pub password: Option<String>,
+    /// Whether to increment download count
+    pub track_download: Option<bool>,
+}
+
+/// File download response
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FileDownloadResponse {
+    /// Download URL (signed URL for cloud storage)
+    pub download_url: String,
+    /// URL expiration timestamp
+    pub expires_at: Timestamp,
     /// File metadata
     pub metadata: FileMetadata,
-
-    /// Pre-signed download URL (for cloud storage)
-    pub download_url: Option<String>,
-
-    /// URL expiration time
-    pub url_expires_at: Option<DateTime<Utc>>,
-
-    /// Whether this is a direct download or redirect
-    pub is_redirect: bool,
 }
 
-/// File upload progress information
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FileUploadProgress {
-    /// File identifier
-    pub file_id: Uuid,
-
-    /// Bytes uploaded so far
-    pub bytes_uploaded: i64,
-
-    /// Total file size
-    pub total_size: i64,
-
-    /// Upload percentage (0-100)
-    pub percentage: f32,
-
-    /// Current upload status
-    pub status: FileStatus,
-
-    /// Error message if upload failed
-    pub error: Option<String>,
-
-    /// Last update timestamp
-    pub updated_at: DateTime<Utc>,
-}
-
-/// File search/filter criteria
-#[derive(Debug, Clone, Serialize, Deserialize, Default)]
-pub struct FileSearchCriteria {
-    /// Filter by filename (partial match)
-    pub filename: Option<String>,
-
-    /// Filter by MIME type
-    pub mime_type: Option<String>,
-
-    /// Filter by file extension
-    pub extension: Option<String>,
-
-    /// Filter by status
-    pub status: Option<FileStatus>,
-
-    /// Filter by visibility
-    pub visibility: Option<FileVisibility>,
-
-    /// Filter by tags (any of these tags)
-    pub tags: Vec<String>,
-
-    /// Filter by size range
-    pub size_min: Option<i64>,
-    pub size_max: Option<i64>,
-
-    /// Filter by creation date range
-    pub created_after: Option<DateTime<Utc>>,
-    pub created_before: Option<DateTime<Utc>>,
-
-    /// Filter by uploaded user
-    pub uploaded_by: Option<Uuid>,
-
-    /// Full-text search in metadata
-    pub search_term: Option<String>,
-}
-
-/// Pagination parameters for file listing
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FilePagination {
-    /// Page number (0-based)
-    pub page: u32,
-
-    /// Items per page (max 100)
-    pub limit: u32,
-
-    /// Sort field
-    pub sort_by: FileSortField,
-
-    /// Sort direction
-    pub sort_order: SortOrder,
-}
-
-impl Default for FilePagination {
-    fn default() -> Self {
-        Self {
-            page: 0,
-            limit: 20,
-            sort_by: FileSortField::CreatedAt,
-            sort_order: SortOrder::Desc,
-        }
-    }
-}
-
-/// File sorting options
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub enum FileSortField {
-    /// Sort by filename
-    Name,
-
-    /// Sort by file size
-    Size,
-
-    /// Sort by creation date
-    CreatedAt,
-
-    /// Sort by last update
-    UpdatedAt,
-
-    /// Sort by MIME type
-    MimeType,
-}
-
-/// Sort order enumeration
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub enum SortOrder {
-    /// Ascending order
-    Asc,
-
-    /// Descending order
-    Desc,
-}
-
-/// File listing response
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FileListResponse {
-    /// List of files
-    pub files: Vec<FileMetadata>,
-
-    /// Total number of files matching criteria
-    pub total: u64,
-
-    /// Current page number
-    pub page: u32,
-
-    /// Items per page
-    pub limit: u32,
-
-    /// Total number of pages
-    pub total_pages: u32,
-
-    /// Whether there are more pages
-    pub has_next: bool,
-
-    /// Whether there are previous pages
-    pub has_prev: bool,
-}
-
-/// File processing workflow input
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FileProcessingWorkflowInput {
-    /// File metadata
-    pub file_metadata: FileMetadata,
-
-    /// Processing options
-    pub processing_options: FileProcessingOptions,
-
-    /// Tenant configuration
-    pub tenant_config: TenantFileConfig,
-}
-
-/// File processing configuration options
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FileProcessingOptions {
-    /// Enable virus scanning
-    pub virus_scan: bool,
-
-    /// Enable thumbnail generation for images
-    pub generate_thumbnails: bool,
-
-    /// Enable metadata extraction
-    pub extract_metadata: bool,
-
-    /// Enable content indexing for search
-    pub index_content: bool,
-
-    /// Custom processing workflows
-    pub custom_workflows: Vec<String>,
-}
-
-impl Default for FileProcessingOptions {
-    fn default() -> Self {
-        Self {
-            virus_scan: true,
-            generate_thumbnails: true,
-            extract_metadata: true,
-            index_content: false,
-            custom_workflows: Vec::new(),
-        }
-    }
-}
-
-/// Tenant-specific file configuration
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct TenantFileConfig {
-    /// Maximum file size allowed (bytes)
-    pub max_file_size: i64,
-
-    /// Allowed MIME types (empty = all allowed)
-    pub allowed_mime_types: Vec<String>,
-
-    /// Blocked MIME types
-    pub blocked_mime_types: Vec<String>,
-
-    /// Maximum storage quota (bytes)
-    pub storage_quota: Option<i64>,
-
-    /// Default file retention period (days)
-    pub default_retention_days: Option<u32>,
-
-    /// Storage provider preference
-    pub preferred_storage: StorageProvider,
-
-    /// Processing options
-    pub processing_options: FileProcessingOptions,
-}
-
-impl Default for TenantFileConfig {
-    fn default() -> Self {
-        Self {
-            max_file_size: 104857600, // 100MB
-            allowed_mime_types: Vec::new(),
-            blocked_mime_types: vec![
-                "application/x-executable".to_string(),
-                "application/x-dosexec".to_string(),
-            ],
-            storage_quota: None,
-            default_retention_days: None,
-            preferred_storage: StorageProvider::Local,
-            processing_options: FileProcessingOptions::default(),
-        }
-    }
-}
-
-/// File thumbnail information
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FileThumbnail {
-    /// Original file ID
-    pub file_id: Uuid,
-
-    /// Thumbnail size identifier (e.g., "small", "medium", "large")
-    pub size: String,
-
-    /// Thumbnail width in pixels
-    pub width: u32,
-
-    /// Thumbnail height in pixels
-    pub height: u32,
-
-    /// Thumbnail storage path
-    pub storage_path: String,
-
-    /// Thumbnail MIME type
-    pub mime_type: String,
-
-    /// Thumbnail file size
-    pub size_bytes: i64,
-
-    /// When the thumbnail was generated
-    pub created_at: DateTime<Utc>,
-}
-
-/// File operation audit log entry
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FileAuditLog {
-    /// Log entry ID
-    pub id: Uuid,
-
-    /// File ID that was operated on
-    pub file_id: Uuid,
-
+/// File upload session for large files
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FileUploadSession {
+    /// Unique upload session identifier
+    pub id: EntityId,
     /// Tenant ID
-    pub tenant_id: Uuid,
-
-    /// User who performed the operation
-    pub user_id: Uuid,
-
-    /// Operation type
-    pub operation: FileOperation,
-
-    /// Operation details/metadata
-    pub details: HashMap<String, serde_json::Value>,
-
-    /// Client IP address
-    pub client_ip: Option<String>,
-
-    /// User agent
-    pub user_agent: Option<String>,
-
-    /// When the operation occurred
-    pub timestamp: DateTime<Utc>,
+    pub tenant_id: EntityId,
+    /// User ID who initiated the upload
+    pub user_id: EntityId,
+    /// Original filename
+    pub filename: String,
+    /// Total file size
+    pub total_size_bytes: u64,
+    /// Uploaded size so far
+    pub uploaded_size_bytes: u64,
+    /// Chunk size for multipart upload
+    pub chunk_size_bytes: u64,
+    /// Upload session status
+    pub status: UploadSessionStatus,
+    /// Storage provider session ID
+    pub provider_session_id: Option<String>,
+    /// Upload session expiration
+    pub expires_at: Timestamp,
+    /// Session creation timestamp
+    pub created_at: Timestamp,
+    /// Last update timestamp
+    pub updated_at: Timestamp,
 }
 
-/// File operation types for audit logging
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+/// Upload session status
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum UploadSessionStatus {
+    /// Session is active and accepting chunks
+    Active,
+    /// Upload is complete, finalizing
+    Completing,
+    /// Upload completed successfully
+    Completed,
+    /// Upload was aborted
+    Aborted,
+    /// Upload session expired
+    Expired,
+    /// Upload failed
+    Failed,
+}
+
+/// File processing job
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FileProcessingJob {
+    /// Unique job identifier
+    pub id: EntityId,
+    /// File ID being processed
+    pub file_id: EntityId,
+    /// Tenant ID
+    pub tenant_id: EntityId,
+    /// Processing job type
+    pub job_type: ProcessingJobType,
+    /// Job status
+    pub status: ProcessingJobStatus,
+    /// Job progress (0-100)
+    pub progress: u8,
+    /// Job result data
+    pub result: Option<serde_json::Value>,
+    /// Error message (if failed)
+    pub error_message: Option<String>,
+    /// Job creation timestamp
+    pub created_at: Timestamp,
+    /// Job start timestamp
+    pub started_at: Option<Timestamp>,
+    /// Job completion timestamp
+    pub completed_at: Option<Timestamp>,
+}
+
+/// Processing job types
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum ProcessingJobType {
+    /// Extract metadata from file
+    MetadataExtraction,
+    /// Generate thumbnail for image/video
+    ThumbnailGeneration,
+    /// Scan file for viruses
+    VirusScanning,
+    /// Convert file format
+    FormatConversion,
+    /// Extract text content (OCR, document parsing)
+    TextExtraction,
+    /// Compress file
+    Compression,
+    /// Encrypt file
+    Encryption,
+}
+
+/// Processing job status
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum ProcessingJobStatus {
+    /// Job is queued for processing
+    Queued,
+    /// Job is currently being processed
+    Processing,
+    /// Job completed successfully
+    Completed,
+    /// Job failed
+    Failed,
+    /// Job was cancelled
+    Cancelled,
+}
+
+/// File statistics
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FileStatistics {
+    /// Tenant ID
+    pub tenant_id: EntityId,
+    /// Total number of files
+    pub total_files: u64,
+    /// Total storage used in bytes
+    pub total_storage_bytes: u64,
+    /// Files by status
+    pub files_by_status: HashMap<FileStatus, u64>,
+    /// Files by type (MIME type)
+    pub files_by_type: HashMap<String, u64>,
+    /// Storage by provider
+    pub storage_by_provider: HashMap<StorageProvider, u64>,
+    /// Statistics calculation timestamp
+    pub calculated_at: Timestamp,
+}
+
+/// File operation audit log
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct FileAuditLog {
+    /// Unique audit log identifier
+    pub id: EntityId,
+    /// File ID
+    pub file_id: EntityId,
+    /// Tenant ID
+    pub tenant_id: EntityId,
+    /// User who performed the operation
+    pub user_id: EntityId,
+    /// Operation performed
+    pub operation: FileOperation,
+    /// IP address of the client
+    pub client_ip: Option<String>,
+    /// User agent string
+    pub user_agent: Option<String>,
+    /// Additional operation details
+    pub details: Option<serde_json::Value>,
+    /// Operation timestamp
+    pub timestamp: Timestamp,
+}
+
+/// File operations for audit logging
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "snake_case")]
 pub enum FileOperation {
     /// File was uploaded
     Upload,
-
     /// File was downloaded
     Download,
-
     /// File metadata was updated
     Update,
-
     /// File was deleted
     Delete,
-
     /// File was shared
     Share,
-
-    /// File was moved
+    /// Share was revoked
+    Unshare,
+    /// File was moved to different folder
     Move,
-
     /// File was copied
     Copy,
-
-    /// File access was granted
-    AccessGranted,
-
-    /// File access was revoked
-    AccessRevoked,
+    /// File was restored from trash
+    Restore,
 }
 
-/// Error types for file operations
-#[derive(Debug, Clone, Serialize, Deserialize, thiserror::Error)]
+/// File errors specific to file operations
+#[derive(Debug, Clone, PartialEq)]
 pub enum FileError {
-    #[error("File not found: {file_id}")]
-    NotFound { file_id: Uuid },
-
-    #[error("Access denied to file: {file_id}")]
-    AccessDenied { file_id: Uuid },
-
-    #[error("File size exceeds limit: {size} > {limit}")]
-    SizeExceeded { size: i64, limit: i64 },
-
-    #[error("MIME type not allowed: {mime_type}")]
-    MimeTypeNotAllowed { mime_type: String },
-
-    #[error("Storage quota exceeded")]
-    QuotaExceeded,
-
-    #[error("Invalid file format")]
-    InvalidFormat,
-
-    #[error("File is corrupted")]
-    Corrupted,
-
-    #[error("Virus detected in file")]
+    /// File not found
+    FileNotFound,
+    /// File already exists
+    FileAlreadyExists,
+    /// Unsupported file type
+    UnsupportedFileType,
+    /// File too large
+    FileTooLarge,
+    /// Storage quota exceeded
+    StorageQuotaExceeded,
+    /// Virus detected in file
     VirusDetected,
-
-    #[error("Storage provider error: {message}")]
-    StorageError { message: String },
-
-    #[error("Processing failed: {reason}")]
-    ProcessingFailed { reason: String },
-
-    #[error("Database error: {message}")]
-    DatabaseError { message: String },
-
-    #[error("Validation error: {message}")]
-    ValidationError { message: String },
-
-    #[error("Internal server error: {message}")]
-    InternalError { message: String },
+    /// Upload session not found
+    UploadSessionNotFound,
+    /// Upload session expired
+    UploadSessionExpired,
+    /// Invalid chunk
+    InvalidChunk,
+    /// Processing failed
+    ProcessingFailed(String),
+    /// Storage provider error
+    StorageProviderError(String),
+    /// Share not found
+    ShareNotFound,
+    /// Share expired
+    ShareExpired,
+    /// Invalid share password
+    InvalidSharePassword,
+    /// Insufficient permissions
+    InsufficientPermissions,
 }
 
-/// Result type for file operations
-pub type FileResult<T> = Result<T, FileError>;
-
-/// File share information
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct FileShare {
-    /// Share ID
-    pub id: Uuid,
-
-    /// File being shared
-    pub file_id: Uuid,
-
-    /// User who created the share
-    pub shared_by: Uuid,
-
-    /// User the file is shared with (optional for public shares)
-    pub shared_with: Option<Uuid>,
-
-    /// Share access level
-    pub access_level: ShareAccessLevel,
-
-    /// Share expiration time
-    pub expires_at: Option<DateTime<Utc>>,
-
-    /// Public share token (for public shares)
-    pub share_token: Option<String>,
-
-    /// Whether the share is active
-    pub is_active: bool,
-
-    /// When the share was created
-    pub created_at: DateTime<Utc>,
-
-    /// When the share was last accessed
-    pub last_accessed_at: Option<DateTime<Utc>>,
-
-    /// Number of times the share has been accessed
-    pub access_count: u32,
+impl From<FileError> for AdxError {
+    fn from(file_error: FileError) -> Self {
+        match file_error {
+            FileError::FileNotFound => AdxError::NotFound {
+                resource_type: "File".to_string(),
+                resource_id: "unknown".to_string(),
+            },
+            FileError::FileAlreadyExists => AdxError::Conflict {
+                message: "File already exists".to_string(),
+            },
+            FileError::UnsupportedFileType => AdxError::Validation {
+                message: "Unsupported file type".to_string(),
+                field_errors: std::collections::HashMap::new(),
+            },
+            FileError::FileTooLarge => AdxError::Validation {
+                message: "File size exceeds maximum allowed size".to_string(),
+                field_errors: std::collections::HashMap::new(),
+            },
+            FileError::StorageQuotaExceeded => AdxError::RateLimit {
+                message: "Storage quota exceeded".to_string(),
+            },
+            FileError::VirusDetected => AdxError::Validation {
+                message: "Virus detected in file".to_string(),
+                field_errors: std::collections::HashMap::new(),
+            },
+            FileError::UploadSessionNotFound => AdxError::NotFound {
+                resource_type: "UploadSession".to_string(),
+                resource_id: "unknown".to_string(),
+            },
+            FileError::UploadSessionExpired => AdxError::Validation {
+                message: "Upload session has expired".to_string(),
+                field_errors: std::collections::HashMap::new(),
+            },
+            FileError::InvalidChunk => AdxError::Validation {
+                message: "Invalid file chunk".to_string(),
+                field_errors: std::collections::HashMap::new(),
+            },
+            FileError::ProcessingFailed(msg) => AdxError::Internal {
+                message: format!("File processing failed: {}", msg),
+            },
+            FileError::StorageProviderError(msg) => AdxError::ExternalService {
+                service: "Storage Provider".to_string(),
+                message: msg,
+            },
+            FileError::ShareNotFound => AdxError::NotFound {
+                resource_type: "FileShare".to_string(),
+                resource_id: "unknown".to_string(),
+            },
+            FileError::ShareExpired => AdxError::Validation {
+                message: "File share has expired".to_string(),
+                field_errors: std::collections::HashMap::new(),
+            },
+            FileError::InvalidSharePassword => AdxError::Authentication {
+                message: "Invalid share password".to_string(),
+            },
+            FileError::InsufficientPermissions => AdxError::Authorization {
+                message: "Insufficient permissions to access file".to_string(),
+            },
+        }
+    }
 }
 
-/// Share access level enumeration
-#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
-pub enum ShareAccessLevel {
-    /// Can only view/download the file
-    Read,
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-    /// Can view and update file metadata
-    Write,
+    #[test]
+    fn test_file_status_serialization() {
+        let status = FileStatus::Available;
+        let serialized = serde_json::to_string(&status).unwrap();
+        assert_eq!(serialized, "\"available\"");
 
-    /// Full access including delete
-    Admin,
-}
+        let deserialized: FileStatus = serde_json::from_str(&serialized).unwrap();
+        assert_eq!(deserialized, FileStatus::Available);
+    }
 
-impl Default for ShareAccessLevel {
-    fn default() -> Self {
-        Self::Read
+    #[test]
+    fn test_file_visibility_serialization() {
+        let visibility = FileVisibility::Private;
+        let serialized = serde_json::to_string(&visibility).unwrap();
+        assert_eq!(serialized, "\"private\"");
+    }
+
+    #[test]
+    fn test_storage_provider_serialization() {
+        let provider = StorageProvider::S3;
+        let serialized = serde_json::to_string(&provider).unwrap();
+        assert_eq!(serialized, "\"s3\"");
+    }
+
+    #[test]
+    fn test_share_permissions_default() {
+        let permissions = SharePermissions::default();
+        assert!(permissions.can_view);
+        assert!(!permissions.can_edit);
+        assert!(!permissions.can_delete);
+        assert!(!permissions.can_share);
+    }
+
+    #[test]
+    fn test_file_error_conversion() {
+        let file_error = FileError::FileTooLarge;
+        let adx_error: AdxError = file_error.into();
+
+        match adx_error {
+            AdxError::Validation { message, .. } => {
+                assert_eq!(message, "File size exceeds maximum allowed size");
+            }
+            _ => panic!("Expected Validation error"),
+        }
+    }
+
+    #[test]
+    fn test_upload_session_status() {
+        let status = UploadSessionStatus::Active;
+        assert_eq!(status, UploadSessionStatus::Active);
+    }
+
+    #[test]
+    fn test_processing_job_type() {
+        let job_type = ProcessingJobType::VirusScanning;
+        let serialized = serde_json::to_string(&job_type).unwrap();
+        assert_eq!(serialized, "\"virus_scanning\"");
     }
 }
