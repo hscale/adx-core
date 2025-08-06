@@ -1,0 +1,33 @@
+{
+  "name": "adx-core-e2e-tests",
+  "version": "0.1.0",
+  "description": "End-to-end tests for ADX CORE platform using Playwright",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:headed": "playwright test --headed",
+    "test:ui": "playwright test --ui",
+    "test:debug": "playwright test --debug",
+    "test:report": "playwright show-report",
+    "test:docker": "docker-compose up -d && playwright test && docker-compose down",
+    "install:browsers": "playwright install",
+    "install:deps": "playwright install-deps",
+    "codegen": "playwright codegen",
+    "trace": "playwright show-trace"
+  },
+  "dependencies": {
+    "@playwright/test": "^1.40.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0"
+  },
+  "keywords": [
+    "e2e",
+    "testing",
+    "playwright",
+    "adx-core"
+  ],
+  "author": "ADX Core Team",
+  "license": "MIT"
+}
